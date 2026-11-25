@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "SofaScore 3D Tracking Recorder",
+  "version": "1.0",
+  "description": "Rögzíti a 22 játékos és a labda koordinátáit a belső VLMT 3D iframe-ből",
+  "content_scripts": [
+    {
+      "matches": [
+        "*://interactiveapps-soccer-live-vs001.akamaized.net/*",
+        "*://*.akamaized.net/*"
+      ],
+      "all_frames": true,
+      "js": ["tracker_extension.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
