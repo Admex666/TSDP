@@ -1,10 +1,21 @@
 import os
+import sys
 import itertools
 import pandas as pd
-from backtest_nb1 import run_walkforward_backtest
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+backtest_dir = os.path.dirname(os.path.abspath(__file__))
+if backtest_dir not in sys.path:
+    sys.path.insert(0, backtest_dir)
+
+from backtest.backtest_nb1 import run_walkforward_backtest
+
+DATA_DIR = os.path.join(BASE_DIR, "data")
 
 def main():
-    csv_path = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+    csv_path = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
     
     print("=================================================================")
     print("DYNAMIC ELO MODEL EXPERIMENTS & HYPERPARAMETER BACKTEST")
@@ -93,7 +104,7 @@ def main():
     print(best_season_df.to_string(index=False))
     
     # Save predictions log of best model
-    preds_out = os.path.join(os.path.dirname(__file__), "nbi_elo_predictions_2015_2025.csv")
+    preds_out = os.path.join(DATA_DIR, "nbi_elo_predictions_2015_2025.csv")
     best_preds_df.to_csv(preds_out, index=False, encoding='utf-8-sig')
     print(f"\n[+] Full backtest prediction log saved to: {preds_out}")
 

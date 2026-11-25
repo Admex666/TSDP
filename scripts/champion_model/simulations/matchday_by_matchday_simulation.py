@@ -3,7 +3,9 @@ import math
 import numpy as np
 import pandas as pd
 
-CSV_PATH = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CSV_PATH = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
 FACT = [1.0, 1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0]
 
 def compute_dc_proba(lh, la, rho=-0.10, max_goals=6):
@@ -62,10 +64,10 @@ def run_matchday_progression(season_target=2024, n_sims=2000):
             hs, ascore = m['home_score'], m['away_score']
             lh = max(0.1, min(4.5, math.exp(0.30 + alpha.get(h, 0.0) + beta.get(a, 0.0) + 0.25)))
             la = max(0.1, min(4.5, math.exp(0.30 + alpha.get(a, 0.0) + beta.get(h, 0.0))))
-            alpha[h] = alpha.get(h, 0.0) + 0.02 * (hs - lh)
-            beta[a]  = beta.get(a, 0.0)  + 0.02 * (hs - lh)
-            alpha[a] = alpha.get(a, 0.0) + 0.02 * (ascore - la)
-            beta[h]  = beta.get(h, 0.0)  + 0.02 * (ascore - la)
+            alpha[h] = alpha.get(h, 0.0) + 0.012 * (hs - lh)
+            beta[a]  = beta.get(a, 0.0)  + 0.012 * (hs - lh)
+            alpha[a] = alpha.get(a, 0.0) + 0.012 * (ascore - la)
+            beta[h]  = beta.get(h, 0.0)  + 0.012 * (ascore - la)
             
     season_matches = [m for m in matches if m['season_id'] == season_target]
     teams = sorted(list(set([m['home_team'] for m in season_matches])))
@@ -103,10 +105,10 @@ def run_matchday_progression(season_target=2024, n_sims=2000):
                 # Update ratings post-match
                 lh = max(0.1, min(4.5, math.exp(0.30 + alpha.get(h, 0.0) + beta.get(a, 0.0) + 0.25)))
                 la = max(0.1, min(4.5, math.exp(0.30 + alpha.get(a, 0.0) + beta.get(h, 0.0))))
-                alpha[h] = alpha.get(h, 0.0) + 0.02 * (hs - lh)
-                beta[a]  = beta.get(a, 0.0)  + 0.02 * (hs - lh)
-                alpha[a] = alpha.get(a, 0.0) + 0.02 * (ascore - la)
-                beta[h]  = beta.get(h, 0.0)  + 0.02 * (ascore - la)
+                alpha[h] = alpha.get(h, 0.0) + 0.012 * (hs - lh)
+                beta[a]  = beta.get(a, 0.0)  + 0.012 * (hs - lh)
+                alpha[a] = alpha.get(a, 0.0) + 0.012 * (ascore - la)
+                beta[h]  = beta.get(h, 0.0)  + 0.012 * (ascore - la)
 
         # Remaining fixtures from matchday `md + 1` to 33
         rem_fixtures = [m for m in season_matches if m['matchday'] > md]
@@ -180,7 +182,7 @@ def run_matchday_progression(season_target=2024, n_sims=2000):
                 })
                 
     df_prog = pd.DataFrame(progression_records)
-    out_csv = os.path.join(os.path.dirname(__file__), "nbi_2024_matchday_probabilities.csv")
+    out_csv = os.path.join(DATA_DIR, "nbi_2024_matchday_probabilities.csv")
     df_prog.to_csv(out_csv, index=False, encoding='utf-8-sig')
     print(f"Saved full matchday-by-matchday simulations to: {out_csv}")
     

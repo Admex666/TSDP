@@ -2,7 +2,12 @@ import os
 import sys
 import numpy as np
 import pandas as pd
-from dynamic_elo import DynamicEloEngine
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from models.dynamic_elo import DynamicEloEngine
 
 def run_walkforward_backtest(csv_path, k_factor=20.0, home_advantage=60.0, season_regression=0.85, draw_param=0.26):
     """
@@ -138,7 +143,7 @@ def run_walkforward_backtest(csv_path, k_factor=20.0, home_advantage=60.0, seaso
     return metrics, season_grp, preds_df
 
 if __name__ == "__main__":
-    csv_path = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+    csv_path = os.path.join(BASE_DIR, "data", "nbi_canonical_matches_2015_2025.csv")
     metrics, season_df, preds_df = run_walkforward_backtest(csv_path)
     
     print("=== BASELINE WALK-FORWARD BACKTEST RESULTS ===")

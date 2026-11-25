@@ -15,13 +15,15 @@ if sys.platform == 'win32':
     except Exception:
         pass
 
-modules_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "modules"))
+modules_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "modules"))
 if modules_path not in sys.path:
     sys.path.append(modules_path)
 
 from transfermarkt_scraper import TransfermarktScraper
 
-CANONICAL_CSV = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CANONICAL_CSV = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
 
 TEAM_NAME_STANDARDIZATION = {
     "ETO FC Győr": "ETO FC",
@@ -249,7 +251,7 @@ def scrape_current_season_matches(season_id=2026, headless=True):
 def update_season_and_master():
     df_2026 = scrape_current_season_matches(season_id=2026, headless=True)
     if not df_2026.empty:
-        out_2026 = os.path.join(os.path.dirname(__file__), "nbi_matches_2026_current.csv")
+        out_2026 = os.path.join(DATA_DIR, "nbi_matches_2026_current.csv")
         df_2026.to_csv(out_2026, index=False, encoding='utf-8-sig')
         print(f"[+] Saved 2026 season fixtures to: {out_2026}")
     return df_2026

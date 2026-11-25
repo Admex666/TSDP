@@ -6,7 +6,9 @@ import pandas as pd
 from datetime import datetime
 from scipy import stats
 
-CSV_PATH = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CSV_PATH = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
 FACT = [1.0, 1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0]
 
 def compute_dc_proba(lh, la, rho, max_goals=6):

@@ -4,7 +4,9 @@ import numpy as np
 import pandas as pd
 from datetime import datetime
 
-CSV_PATH = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CSV_PATH = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
 FACT = [1.0, 1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0]
 
 def build_dc_lookup_table(rho=-0.10, max_goals=6):
@@ -134,10 +136,10 @@ def generate_all_season_data(n_sims=2000):
                     
                     lh = max(0.1, min(4.5, math.exp(0.30 + curr_alpha.get(h, 0.0) + curr_beta.get(a, 0.0) + 0.25)))
                     la = max(0.1, min(4.5, math.exp(0.30 + curr_alpha.get(a, 0.0) + curr_beta.get(h, 0.0))))
-                    curr_alpha[h] = curr_alpha.get(h, 0.0) + 0.02 * (hs - lh)
-                    curr_beta[a]  = curr_beta.get(a, 0.0)  + 0.02 * (hs - lh)
-                    curr_alpha[a] = curr_alpha.get(a, 0.0) + 0.02 * (ascore - la)
-                    curr_beta[h]  = curr_beta.get(h, 0.0)  + 0.02 * (ascore - la)
+                    curr_alpha[h] = curr_alpha.get(h, 0.0) + 0.012 * (hs - lh)
+                    curr_beta[a]  = curr_beta.get(a, 0.0)  + 0.012 * (hs - lh)
+                    curr_alpha[a] = curr_alpha.get(a, 0.0) + 0.012 * (ascore - la)
+                    curr_beta[h]  = curr_beta.get(h, 0.0)  + 0.012 * (ascore - la)
                     
             # Current actual rank
             curr_sorted = sorted(teams, key=lambda t: (actual_pts[t], actual_gd[t], actual_gf[t]), reverse=True)
@@ -184,7 +186,7 @@ def generate_all_season_data(n_sims=2000):
                     cnt = 0
                     
                     for r_md, r_fixtures in rem_by_md.items():
-                        lr = (0.02 * 2.5) if (r_md <= 5) else 0.02
+                        lr = (0.012 * 2.0) if (r_md <= 5) else 0.012
                         
                         for h, a in r_fixtures:
                             log_lh = 0.30 + s_alpha.get(h, 0.0) + s_beta.get(a, 0.0) + 0.25
@@ -241,7 +243,7 @@ def generate_all_season_data(n_sims=2000):
         beta  = dict(curr_beta)
 
     df_out = pd.DataFrame(records)
-    out_path = os.path.join(os.path.dirname(__file__), "nbi_all_seasons_matchday_probabilities.csv")
+    out_path = os.path.join(DATA_DIR, "nbi_all_seasons_matchday_probabilities.csv")
     df_out.to_csv(out_path, index=False, encoding='utf-8-sig')
     print(f"\n[+] Success! Generated {len(df_out)} state records.")
     print(f"[+] Saved dataset to: {out_path}")

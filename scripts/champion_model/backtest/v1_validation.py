@@ -1,17 +1,27 @@
 import os
+import sys
 import math
 import numpy as np
 import pandas as pd
 from scipy import stats
 
-CSV_PATH = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+backtest_dir = os.path.dirname(os.path.abspath(__file__))
+if backtest_dir not in sys.path:
+    sys.path.insert(0, backtest_dir)
+
+from backtest.evaluation_framework import fast_walkforward
+
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CSV_PATH = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
 
 def run_v1_1_validation():
     df = pd.read_csv(CSV_PATH)
     df = df.sort_values(by=['season_id', 'matchday', 'date', 'match_id']).reset_index(drop=True)
     
     # 1. Elo Walk-forward futtatása
-    from evaluation_framework import fast_walkforward
     
     matches_data = [
         (int(r.season_id), int(r.matchday), str(r.home_team), str(r.away_team), str(r.result))

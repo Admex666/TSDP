@@ -3,7 +3,9 @@ import math
 import numpy as np
 import pandas as pd
 
-CSV_PATH_HISTORICAL = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CSV_PATH_HISTORICAL = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
 FACT = [1.0, 1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0, 40320.0, 362880.0, 3628800.0]
 
 def compute_dc_matrix(lh, la, rho=-0.10, max_goals=7):

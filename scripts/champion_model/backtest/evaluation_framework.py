@@ -4,7 +4,9 @@ import itertools
 import numpy as np
 import pandas as pd
 
-CSV_PATH = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CSV_PATH = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
 
 def fast_walkforward(matches_data, k_factor=20.0, home_adv=60.0, season_reg=0.85, draw_param=0.26, max_season=2025):
     """

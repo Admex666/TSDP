@@ -225,8 +225,6 @@ def scrape_all_nb1_seasons(headless=True):
                 df_interim = pd.DataFrame(all_records).drop_duplicates(subset=['season', 'home_team', 'away_team', 'home_score', 'away_score'])
                 df_interim.to_csv(OUTPUT_CSV, index=False, encoding='utf-8-sig')
                 
-                root_csv = os.path.join(os.path.dirname(DATA_DIR), "nbi_historical_odds_2015_2026.csv")
-                df_interim.to_csv(root_csv, index=False, encoding='utf-8-sig')
                 print(f"[+] Saved interim dataset ({len(df_interim)} rows) to: {OUTPUT_CSV}")
                 
             time.sleep(1)
@@ -236,9 +234,6 @@ def scrape_all_nb1_seasons(headless=True):
         
     final_df = pd.DataFrame(all_records).drop_duplicates(subset=['season', 'home_team', 'away_team', 'home_score', 'away_score'])
     final_df.to_csv(OUTPUT_CSV, index=False, encoding='utf-8-sig')
-    
-    root_csv = os.path.join(os.path.dirname(DATA_DIR), "nbi_historical_odds_2015_2026.csv")
-    final_df.to_csv(root_csv, index=False, encoding='utf-8-sig')
     
     print("\n========================================================")
     print(f"[+] SUCCESS! Scraped a total of {len(final_df)} matches with 1X2 odds.")

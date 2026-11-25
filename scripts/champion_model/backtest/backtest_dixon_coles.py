@@ -1,11 +1,18 @@
 import os
+import sys
 import math
 import itertools
 import numpy as np
 import pandas as pd
-from dynamic_dixon_coles import DynamicDixonColesEngine
 
-CSV_PATH = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from models.dynamic_dixon_coles import DynamicDixonColesEngine
+
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CSV_PATH = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
 
 def fast_dixon_coles_walkforward(matches_data, lr_att=0.06, lr_def=0.06, home_adv=0.22, base_mu=0.25, dc_rho=-0.06, season_decay=0.90, max_season=2025):
     engine = DynamicDixonColesEngine(
@@ -190,7 +197,7 @@ def run_dixon_coles_experiments():
     print(df_lb.to_string(index=False))
     
     # Save predictions
-    preds_path = os.path.join(os.path.dirname(__file__), "nbi_dixon_coles_test_predictions.csv")
+    preds_path = os.path.join(DATA_DIR, "nbi_dixon_coles_test_predictions.csv")
     df_dc_test.to_csv(preds_path, index=False, encoding='utf-8-sig')
     print(f"\nSaved test predictions to: {preds_path}")
 

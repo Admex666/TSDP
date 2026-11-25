@@ -7,13 +7,15 @@ import pandas as pd
 from bs4 import BeautifulSoup
 
 # A modules könyvtár hozzáadása a sys.path-hoz
-modules_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "modules"))
+modules_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "modules"))
 if modules_path not in sys.path:
     sys.path.append(modules_path)
 
 from transfermarkt_scraper import TransfermarktScraper
 
-output_csv = os.path.join(os.path.dirname(__file__), "nbi_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+output_csv = os.path.join(DATA_DIR, "nbi_matches_2015_2025.csv")
 
 def format_date(date_str):
     """Átalakítja az MM/DD/YY formátumot YYYY-MM-DD formátumra."""

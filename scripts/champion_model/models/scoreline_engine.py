@@ -3,7 +3,9 @@ import math
 import numpy as np
 import pandas as pd
 
-CSV_PATH_HISTORICAL = os.path.join(os.path.dirname(__file__), "nbi_canonical_matches_2015_2025.csv")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CSV_PATH_HISTORICAL = os.path.join(DATA_DIR, "nbi_canonical_matches_2015_2025.csv")
 FACT = [1.0, 1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0, 40320.0, 362880.0, 3628800.0]
 
 class FullScorelineEngine:
@@ -12,7 +14,7 @@ class FullScorelineEngine:
     Computes the complete joint probability matrix P(X=x, Y=y) under Dynamic Dixon-Coles,
     and derives exact scorelines, 3-way outcomes, Over/Under markets, BTTS, and expected values.
     """
-    def __init__(self, lr_att=0.02, lr_def=0.02, home_adv=0.25, base_mu=0.30, dc_rho=-0.10, max_goals=7):
+    def __init__(self, lr_att=0.012, lr_def=0.012, home_adv=0.25, base_mu=0.30, dc_rho=-0.10, max_goals=7):
         self.lr_att = float(lr_att)
         self.lr_def = float(lr_def)
         self.home_adv = float(home_adv)
@@ -183,8 +185,8 @@ def run_scoreline_backtest_and_calibration():
     df = df.sort_values(by=['season_id', 'matchday', 'parsed_date', 'match_id']).reset_index(drop=True)
     
     engine = FullScorelineEngine(
-        lr_att=0.02,
-        lr_def=0.02,
+        lr_att=0.012,
+        lr_def=0.012,
         home_adv=0.25,
         base_mu=0.30,
         dc_rho=-0.10
@@ -270,7 +272,7 @@ def run_scoreline_backtest_and_calibration():
     df_all = pd.DataFrame(match_records)
     
     # Save full predictions CSV
-    out_csv = os.path.join(os.path.dirname(__file__), "nbi_full_scoreline_predictions_2015_2025.csv")
+    out_csv = os.path.join(DATA_DIR, "nbi_full_scoreline_predictions_2015_2025.csv")
     df_all.to_csv(out_csv, index=False, encoding='utf-8-sig')
     print(f"[+] Saved full scoreline predictions to: {out_csv}")
     

@@ -8,13 +8,19 @@ import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
 
-# Ensure modules path is accessible
-modules_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "modules"))
+# Ensure local subdirectories and modules are accessible
+base_dir = os.path.dirname(os.path.abspath(__file__))
+for sub in ["models", "scrapers", "data", "backtest", "simulations"]:
+    p = os.path.abspath(os.path.join(base_dir, sub))
+    if p not in sys.path:
+        sys.path.append(p)
+
+modules_path = os.path.abspath(os.path.join(base_dir, "..", "..", "modules"))
 if modules_path not in sys.path:
     sys.path.append(modules_path)
 
-from scrape_current_season import scrape_current_season_matches
-from scoreline_engine import FullScorelineEngine
+from scrapers.scrape_current_season import scrape_current_season_matches
+from models.scoreline_engine import FullScorelineEngine
 
 # Set page config
 st.set_page_config(
@@ -56,18 +62,11 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Ensure local subdirectories are in sys.path
-base_dir = os.path.dirname(__file__)
-for sub in ["models", "scrapers", "data", "backtest", "simulations"]:
-    p = os.path.abspath(os.path.join(base_dir, sub))
-    if p not in sys.path:
-        sys.path.append(p)
-
 def find_data_file(filename):
-    p_sub = os.path.join(os.path.dirname(__file__), "data", filename)
+    p_sub = os.path.join(base_dir, "data", filename)
     if os.path.exists(p_sub):
         return p_sub
-    return os.path.join(os.path.dirname(__file__), filename)
+    return os.path.join(base_dir, filename)
 
 CSV_PATH_HISTORICAL = find_data_file("nbi_canonical_matches_2015_2025.csv")
 CSV_PATH_CURRENT = find_data_file("nbi_matches_2026_current.csv")
@@ -106,8 +105,8 @@ def get_warmup_engine(season_id):
     prior_matches = df[(df['season_id'] < season_id) & (df['is_played'] == True)]
     
     engine = FullScorelineEngine(
-        lr_att=0.02,
-        lr_def=0.02,
+        lr_att=0.012,
+        lr_def=0.012,
         home_adv=0.25,
         base_mu=0.30,
         dc_rho=-0.10
@@ -348,7 +347,7 @@ def get_betting_evaluation_dataset():
     df_odds['parsed_date'] = pd.to_datetime(df_odds['date'])
     df_odds = df_odds.sort_values(by=['parsed_date', 'season']).reset_index(drop=True)
     
-    engine = FullScorelineEngine(lr_att=0.02, lr_def=0.02, home_adv=0.25, base_mu=0.30, dc_rho=-0.10)
+    engine = FullScorelineEngine(lr_att=0.012, lr_def=0.012, home_adv=0.25, base_mu=0.30, dc_rho=-0.10)
     
     records = []
     for r in df_odds.itertuples():
