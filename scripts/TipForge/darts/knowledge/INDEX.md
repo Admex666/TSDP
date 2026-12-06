@@ -1,0 +1,29 @@
+# 🗺️ Project Knowledge Index: Darts
+
+This document is the root navigational index of persistent project truth.
+Agents must consult this map before making architectural assumptions.
+
+---
+
+## 📚 Structure Overview
+
+### 1. Facts (`knowledge/facts/`)
+Canonical truth, runtime configuration, data sources, endpoints, ports, schemas.
+- `canonical_sources.md` — Primary data stores, DartConnect & OddsPortal endpoints/schemas, and overlap boundaries.
+
+### 2. Architectural Decisions (`knowledge/decisions/`)
+Numbered Architectural Decision Records (ADRs).
+- `001_data_and_modeling_architecture.md` — Visit-by-visit data bridging & 3-level probabilistic modeling pipeline.
+
+### 3. Inviolable Rules (`knowledge/rules/`)
+Non-negotiable engineering principles, safety constraints, and QA quality gates.
+- `architecture_rules.md` — Module boundaries, rate limits, checkpointing, and leakage-free validation rules.
+
+### 4. Operational Learnings (`knowledge/learnings/`)
+Reusable operational insights, debugging solutions, and edge-case recoveries.
+
+### 5. Context Layer (`context/`)
+High-level overview and terminology.
+- `overview.md` — Project mission and North Star.
+- `architecture.md` — High-level block diagram.
+- `domain.md` — Core entities and terminology.
