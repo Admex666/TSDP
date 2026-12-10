@@ -11,8 +11,8 @@
    - `scrapers/oddsportal_darts.py` uses Playwright (`a[href*="/darts/h2h/"]` rows + preceding date/stage headers + pagination), successfully scraping `4` pages (`158`–`159` rows) for `uk-open-2025`.
 
 2. **DartConnect Matches Endpoint:**
-   - `GET /api/event/{id}/matches` returns `405 Method Not Allowed`.
-   - `GET /event/{tournament_id}/state/matches` with `Accept: application/json` returns `200 OK` with `matches_completed` and `matches_live`.
+   - `GET /api/event/{id}/matches` returns `405 Method Not Allowed`, whereas **`POST /api/event/{id}/matches`** (with `X-XSRF-TOKEN`) reliably returns `200 OK` with `payload.completed` and `payload.live`.
+   - `GET /event/{tournament_id}/state/matches` can return empty `[]` (`persisted_fetch` cold) on archived tournaments, so `POST /api/event/{id}/matches` should be primary with `state/matches` as fallback.
 
 3. **DartConnect Set-Play & Leg Darts:**
    - In `legs`, `home_darts_thrown` / `away_darts_thrown` are populated for the leg winner and `None` for the leg loser.

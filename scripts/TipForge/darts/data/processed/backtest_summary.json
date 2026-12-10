@@ -1,0 +1,364 @@
+{
+  "n_matched_total": 229,
+  "n_walkforward_oos": 149,
+  "min_train_size": 80,
+  "step_size": 25,
+  "logloss_market": 0.6002496334218257,
+  "logloss_raw_sim": 0.671325294668293,
+  "logloss_calibrated_oos": 0.6291460048342116,
+  "logloss_sim_only_calibrated_oos": 0.6962147065577825,
+  "brier_market": 0.20618469846078954,
+  "brier_raw_sim": 0.2393586154362416,
+  "brier_calibrated_oos": 0.21956903805291988,
+  "calibration_bins": {
+    "raw_sim": [
+      {
+        "bin_lower": 0.25,
+        "bin_upper": 0.375,
+        "count": 6,
+        "mean_pred": 0.31393333333333334,
+        "actual_win_rate": 0.16666666666666666
+      },
+      {
+        "bin_lower": 0.375,
+        "bin_upper": 0.5,
+        "count": 69,
+        "mean_pred": 0.4700376811594203,
+        "actual_win_rate": 0.42028985507246375
+      },
+      {
+        "bin_lower": 0.5,
+        "bin_upper": 0.625,
+        "count": 73,
+        "mean_pred": 0.5375205479452053,
+        "actual_win_rate": 0.5205479452054794
+      },
+      {
+        "bin_lower": 0.625,
+        "bin_upper": 0.75,
+        "count": 1,
+        "mean_pred": 0.6552,
+        "actual_win_rate": 1.0
+      }
+    ],
+    "calibrated_oos": [
+      {
+        "bin_lower": 0.125,
+        "bin_upper": 0.25,
+        "count": 10,
+        "mean_pred": 0.20370700243997475,
+        "actual_win_rate": 0.2
+      },
+      {
+        "bin_lower": 0.25,
+        "bin_upper": 0.375,
+        "count": 6,
+        "mean_pred": 0.31862603078935053,
+        "actual_win_rate": 0.0
+      },
+      {
+        "bin_lower": 0.375,
+        "bin_upper": 0.5,
+        "count": 45,
+        "mean_pred": 0.44133183729650866,
+        "actual_win_rate": 0.3111111111111111
+      },
+      {
+        "bin_lower": 0.5,
+        "bin_upper": 0.625,
+        "count": 63,
+        "mean_pred": 0.56153355159968,
+        "actual_win_rate": 0.5555555555555556
+      },
+      {
+        "bin_lower": 0.625,
+        "bin_upper": 0.75,
+        "count": 20,
+        "mean_pred": 0.6534272400281977,
+        "actual_win_rate": 0.65
+      },
+      {
+        "bin_lower": 0.75,
+        "bin_upper": 0.875,
+        "count": 5,
+        "mean_pred": 0.7881568327967623,
+        "actual_win_rate": 1.0
+      }
+    ],
+    "market": [
+      {
+        "bin_lower": 0.125,
+        "bin_upper": 0.25,
+        "count": 12,
+        "mean_pred": 0.18805640505326293,
+        "actual_win_rate": 0.16666666666666666
+      },
+      {
+        "bin_lower": 0.25,
+        "bin_upper": 0.375,
+        "count": 25,
+        "mean_pred": 0.3292243166743499,
+        "actual_win_rate": 0.2
+      },
+      {
+        "bin_lower": 0.375,
+        "bin_upper": 0.5,
+        "count": 42,
+        "mean_pred": 0.4424951215506002,
+        "actual_win_rate": 0.35714285714285715
+      },
+      {
+        "bin_lower": 0.5,
+        "bin_upper": 0.625,
+        "count": 43,
+        "mean_pred": 0.5649070836301879,
+        "actual_win_rate": 0.6046511627906976
+      },
+      {
+        "bin_lower": 0.625,
+        "bin_upper": 0.75,
+        "count": 21,
+        "mean_pred": 0.670822284905588,
+        "actual_win_rate": 0.7142857142857143
+      },
+      {
+        "bin_lower": 0.75,
+        "bin_upper": 0.875,
+        "count": 6,
+        "mean_pred": 0.8125149865836147,
+        "actual_win_rate": 1.0
+      }
+    ]
+  },
+  "economic_backtest": {
+    "edge_0.02": {
+      "edge_threshold": 0.02,
+      "n_bets": 85,
+      "wins": 20,
+      "win_rate": 0.23529411764705882,
+      "total_staked": 85.0,
+      "total_profit": -36.38,
+      "roi_pct": -42.800000000000004,
+      "z_score": -2.9360677299039732,
+      "kelly_fraction": 0.25,
+      "kelly_total_staked": 2.1181592706770758,
+      "kelly_total_profit": -0.8440078479481434,
+      "kelly_roi_pct": -39.84628821978783
+    },
+    "edge_0.05": {
+      "edge_threshold": 0.05,
+      "n_bets": 45,
+      "wins": 11,
+      "win_rate": 0.24444444444444444,
+      "total_staked": 45.0,
+      "total_profit": -15.69,
+      "roi_pct": -34.86666666666667,
+      "z_score": -1.6855384348477804,
+      "kelly_fraction": 0.25,
+      "kelly_total_staked": 1.489467487548093,
+      "kelly_total_profit": -0.5471874886211162,
+      "kelly_roi_pct": -36.737122038284724
+    },
+    "sim_only_edge_0.02": {
+      "edge_threshold": 0.02,
+      "n_bets": 133,
+      "wins": 35,
+      "win_rate": 0.2631578947368421,
+      "total_staked": 133.0,
+      "total_profit": -38.64,
+      "roi_pct": -29.05263157894737,
+      "z_score": -2.4010654828493805,
+      "kelly_fraction": 0.25,
+      "kelly_total_staked": 6.61319498817638,
+      "kelly_total_profit": -1.8334340738244204,
+      "kelly_roi_pct": -27.723877446565332
+    },
+    "sim_only_edge_0.05": {
+      "edge_threshold": 0.05,
+      "n_bets": 109,
+      "wins": 29,
+      "win_rate": 0.26605504587155965,
+      "total_staked": 109.0,
+      "total_profit": -27.97,
+      "roi_pct": -25.660550458715598,
+      "z_score": -1.8416866368436942,
+      "kelly_fraction": 0.25,
+      "kelly_total_staked": 6.235245892726535,
+      "kelly_total_profit": -1.654452433540001,
+      "kelly_roi_pct": -26.53387632186139
+    }
+  },
+  "top5_discrepancies": [
+    {
+      "mi": "67c33379fc3a49b9dfdde6f9",
+      "match_date": "2025-03-01",
+      "round_label": "T32",
+      "home_name": "Owen",
+      "away_name": "van Gerwen",
+      "home_score": 10,
+      "away_score": 8,
+      "home_win": 1,
+      "home_odds": 5.5,
+      "away_odds": 1.2,
+      "p_mkt_home": 0.17910447761194032,
+      "p_sim_home": 0.6153,
+      "p_cal_home": 0.18335449557297515,
+      "abs_diff": 0.43619552238805964
+    },
+    {
+      "mi": "67c22199fc3a49b9dfdcc2b1",
+      "match_date": "2025-02-28",
+      "round_label": "T64",
+      "home_name": "Wright",
+      "away_name": "Littler",
+      "home_score": 9,
+      "away_score": 10,
+      "home_win": 0,
+      "home_odds": 6.0,
+      "away_odds": 1.15,
+      "p_mkt_home": 0.1608391608391608,
+      "p_sim_home": 0.5694,
+      "p_cal_home": 0.18823818589032368,
+      "abs_diff": 0.4085608391608392
+    },
+    {
+      "mi": "67c1986bfc3a49b9dfdc6918",
+      "match_date": "2025-02-28",
+      "round_label": "T160",
+      "home_name": "Pilgrim",
+      "away_name": "Hartrey",
+      "home_score": 6,
+      "away_score": 3,
+      "home_win": 1,
+      "home_odds": 1.14,
+      "away_odds": 6.5,
+      "p_mkt_home": 0.8507853403141362,
+      "p_sim_home": 0.5128,
+      "p_cal_home": 0.7582166440472797,
+      "abs_diff": 0.3379853403141362
+    },
+    {
+      "mi": "67c22daefc3a49b9dfdcd414",
+      "match_date": "2025-02-28",
+      "round_label": "T64",
+      "home_name": "Lovely",
+      "away_name": "Cross",
+      "home_score": 4,
+      "away_score": 10,
+      "home_win": 0,
+      "home_odds": 6.5,
+      "away_odds": 1.12,
+      "p_mkt_home": 0.14698162729658795,
+      "p_sim_home": 0.4594,
+      "p_cal_home": 0.19966118863345042,
+      "abs_diff": 0.312418372703412
+    },
+    {
+      "mi": "67c2122afc3a49b9dfdcace6",
+      "match_date": "2025-02-28",
+      "round_label": "T64",
+      "home_name": "Searle",
+      "away_name": "Hunt",
+      "home_score": 10,
+      "away_score": 7,
+      "home_win": 1,
+      "home_odds": 1.15,
+      "away_odds": 5.8,
+      "p_mkt_home": 0.8345323741007196,
+      "p_sim_home": 0.5312,
+      "p_cal_home": 0.7644760456733695,
+      "abs_diff": 0.30333237410071956
+    }
+  ],
+  "walkforward_folds": [
+    {
+      "fold": 0,
+      "train_start_idx": 0,
+      "train_end_idx": 79,
+      "test_start_idx": 80,
+      "test_end_idx": 104,
+      "n_train": 80,
+      "n_test": 25,
+      "intercept": 0.285369405065605,
+      "coefs": {
+        "logit_sim_home": -0.1275520868803111,
+        "logit_mkt_home": 0.4963825197636552
+      }
+    },
+    {
+      "fold": 1,
+      "train_start_idx": 0,
+      "train_end_idx": 104,
+      "test_start_idx": 105,
+      "test_end_idx": 129,
+      "n_train": 105,
+      "n_test": 25,
+      "intercept": 0.1507390775147201,
+      "coefs": {
+        "logit_sim_home": -0.14400879328160213,
+        "logit_mkt_home": 0.7250797169699124
+      }
+    },
+    {
+      "fold": 2,
+      "train_start_idx": 0,
+      "train_end_idx": 129,
+      "test_start_idx": 130,
+      "test_end_idx": 154,
+      "n_train": 130,
+      "n_test": 25,
+      "intercept": 0.20224228264980593,
+      "coefs": {
+        "logit_sim_home": -0.31208091195050836,
+        "logit_mkt_home": 0.7577734972565431
+      }
+    },
+    {
+      "fold": 3,
+      "train_start_idx": 0,
+      "train_end_idx": 154,
+      "test_start_idx": 155,
+      "test_end_idx": 179,
+      "n_train": 155,
+      "n_test": 25,
+      "intercept": -0.003611497244524616,
+      "coefs": {
+        "logit_sim_home": -0.40370765577256346,
+        "logit_mkt_home": 0.7610412756069957
+      }
+    },
+    {
+      "fold": 4,
+      "train_start_idx": 0,
+      "train_end_idx": 179,
+      "test_start_idx": 180,
+      "test_end_idx": 204,
+      "n_train": 180,
+      "n_test": 25,
+      "intercept": -0.016181621681379092,
+      "coefs": {
+        "logit_sim_home": -0.3612584509039563,
+        "logit_mkt_home": 0.8137907629974591
+      }
+    },
+    {
+      "fold": 5,
+      "train_start_idx": 0,
+      "train_end_idx": 204,
+      "test_start_idx": 205,
+      "test_end_idx": 228,
+      "n_train": 205,
+      "n_test": 24,
+      "intercept": 0.0271300315921181,
+      "coefs": {
+        "logit_sim_home": -0.06774946716365023,
+        "logit_mkt_home": 0.9781066010126096
+      }
+    }
+  ],
+  "figures": [
+    "E:\\Data\\TSDP\\scripts\\TipForge\\darts\\reports\\figures\\backtest_calibration_and_probs.png",
+    "E:\\Data\\TSDP\\scripts\\TipForge\\darts\\reports\\figures\\backtest_cumulative_roi.png"
+  ],
+  "elapsed_seconds": 6.09
+}

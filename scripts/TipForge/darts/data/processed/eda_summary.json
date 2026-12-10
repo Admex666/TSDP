@@ -1,0 +1,400 @@
+{
+  "dataset_counts": {
+    "total": {
+      "tournaments": 11,
+      "matches": 1416,
+      "legs": 14284,
+      "turns": 159122,
+      "odds": 362
+    },
+    "by_tournament_type": {
+      "Floor": {
+        "tournaments": 8,
+        "matches": 1016,
+        "legs": 9230,
+        "turns": 101374
+      },
+      "TV": {
+        "tournaments": 2,
+        "matches": 315,
+        "legs": 3779,
+        "turns": 41722
+      },
+      "WDF": {
+        "tournaments": 1,
+        "matches": 85,
+        "legs": 1275,
+        "turns": 16026
+      }
+    }
+  },
+  "scoring_visit_distribution": {
+    "total_non_checkout_visits": 135932,
+    "buckets": {
+      "0/BUST": {
+        "count": 1068,
+        "pct": 0.79
+      },
+      "1-59": {
+        "count": 33807,
+        "pct": 24.87
+      },
+      "60-99": {
+        "count": 44907,
+        "pct": 33.04
+      },
+      "100-139": {
+        "count": 32646,
+        "pct": 24.02
+      },
+      "140-179": {
+        "count": 17180,
+        "pct": 12.64
+      },
+      "180": {
+        "count": 6324,
+        "pct": 4.65
+      }
+    },
+    "highlights": {
+      "180": {
+        "count": 6324,
+        "pct": 4.65
+      },
+      "140+": {
+        "count": 23504,
+        "pct": 17.29
+      },
+      "100+": {
+        "count": 56150,
+        "pct": 41.31
+      },
+      "<60": {
+        "count": 34875,
+        "pct": 25.66
+      }
+    },
+    "turn_score_non_null_mean": 92.29,
+    "turn_score_non_null_std": 39.14,
+    "effective_score_mean": 91.57,
+    "effective_score_std": 39.83,
+    "scoring_phase_gt170_mean": 97.9,
+    "scoring_phase_gt170_std": 38.32
+  },
+  "p_hold": {
+    "overall": {
+      "legs": 14284,
+      "holds": 8906,
+      "breaks": 5378,
+      "p_hold": 0.6235,
+      "p_break": 0.3765
+    },
+    "by_stage": {
+      "Floor": {
+        "legs": 9230,
+        "holds": 5770,
+        "breaks": 3460,
+        "p_hold": 0.6251,
+        "p_break": 0.3749
+      },
+      "TV": {
+        "legs": 3779,
+        "holds": 2364,
+        "breaks": 1415,
+        "p_hold": 0.6256,
+        "p_break": 0.3744
+      },
+      "WDF": {
+        "legs": 1275,
+        "holds": 772,
+        "breaks": 503,
+        "p_hold": 0.6055,
+        "p_break": 0.3945
+      }
+    }
+  },
+  "checkout_efficiency": {
+    "total_checkout_zone_visits": 40016,
+    "zones": {
+      "<=40": {
+        "visits": 10935,
+        "checkouts": 7666,
+        "checkout_rate_pct": 70.11
+      },
+      "41-100": {
+        "visits": 12073,
+        "checkouts": 5172,
+        "checkout_rate_pct": 42.84
+      },
+      "101-170": {
+        "visits": 17008,
+        "checkouts": 1446,
+        "checkout_rate_pct": 8.5
+      }
+    },
+    "total_winning_checkouts": 14284,
+    "do_dart_breakdown": {
+      "DO (1)": {
+        "count": 3480,
+        "pct_of_all_checkouts": 24.36,
+        "pct_of_do_tagged": 24.59
+      },
+      "DO (2)": {
+        "count": 4747,
+        "pct_of_all_checkouts": 33.23,
+        "pct_of_do_tagged": 33.55
+      },
+      "DO (3)": {
+        "count": 5923,
+        "pct_of_all_checkouts": 41.47,
+        "pct_of_do_tagged": 41.86
+      },
+      "other_notable_e_g_100": {
+        "count": 134,
+        "pct_of_all_checkouts": 0.94
+      }
+    }
+  },
+  "winning_darts_distribution": {
+    "overall": {
+      "legs": 14284,
+      "mean": 15.89,
+      "median": 15.0,
+      "std": 2.76,
+      "min": 9,
+      "max": 39,
+      "buckets": {
+        "<=12": {
+          "count": 1352,
+          "pct": 9.47
+        },
+        "13-15": {
+          "count": 5973,
+          "pct": 41.82
+        },
+        "16-18": {
+          "count": 4943,
+          "pct": 34.61
+        },
+        "19-21": {
+          "count": 1620,
+          "pct": 11.34
+        },
+        "22+": {
+          "count": 396,
+          "pct": 2.77
+        }
+      }
+    },
+    "by_stage": {
+      "Floor": {
+        "legs": 9230,
+        "mean": 15.66,
+        "median": 15.0,
+        "std": 2.55,
+        "min": 9,
+        "max": 30,
+        "buckets": {
+          "<=12": {
+            "count": 919,
+            "pct": 9.96
+          },
+          "13-15": {
+            "count": 4076,
+            "pct": 44.16
+          },
+          "16-18": {
+            "count": 3177,
+            "pct": 34.42
+          },
+          "19-21": {
+            "count": 909,
+            "pct": 9.85
+          },
+          "22+": {
+            "count": 149,
+            "pct": 1.61
+          }
+        }
+      },
+      "TV": {
+        "legs": 3779,
+        "mean": 15.74,
+        "median": 15.0,
+        "std": 2.63,
+        "min": 10,
+        "max": 29,
+        "buckets": {
+          "<=12": {
+            "count": 396,
+            "pct": 10.48
+          },
+          "13-15": {
+            "count": 1591,
+            "pct": 42.1
+          },
+          "16-18": {
+            "count": 1316,
+            "pct": 34.82
+          },
+          "19-21": {
+            "count": 395,
+            "pct": 10.45
+          },
+          "22+": {
+            "count": 81,
+            "pct": 2.14
+          }
+        }
+      },
+      "WDF": {
+        "legs": 1275,
+        "mean": 18.0,
+        "median": 18.0,
+        "std": 3.61,
+        "min": 11,
+        "max": 39,
+        "buckets": {
+          "<=12": {
+            "count": 37,
+            "pct": 2.9
+          },
+          "13-15": {
+            "count": 306,
+            "pct": 24.0
+          },
+          "16-18": {
+            "count": 450,
+            "pct": 35.29
+          },
+          "19-21": {
+            "count": 316,
+            "pct": 24.78
+          },
+          "22+": {
+            "count": 166,
+            "pct": 13.02
+          }
+        }
+      }
+    }
+  },
+  "top_10_players_consistency": [
+    {
+      "player": "Nijman",
+      "matches_played": 48,
+      "mean_ppr": 97.2,
+      "turn_score_std": 41.23,
+      "non_co_visits": 1874,
+      "180_count": 149,
+      "180_rate_pct": 7.95,
+      "starting_legs": 212,
+      "p_hold": 0.7028
+    },
+    {
+      "player": "Smith",
+      "matches_played": 46,
+      "mean_ppr": 94.84,
+      "turn_score_std": 40.84,
+      "non_co_visits": 2374,
+      "180_count": 157,
+      "180_rate_pct": 6.61,
+      "starting_legs": 259,
+      "p_hold": 0.7027
+    },
+    {
+      "player": "Dobey",
+      "matches_played": 35,
+      "mean_ppr": 97.91,
+      "turn_score_std": 42.46,
+      "non_co_visits": 1501,
+      "180_count": 123,
+      "180_rate_pct": 8.19,
+      "starting_legs": 171,
+      "p_hold": 0.7251
+    },
+    {
+      "player": "Heta",
+      "matches_played": 33,
+      "mean_ppr": 95.23,
+      "turn_score_std": 39.2,
+      "non_co_visits": 1659,
+      "180_count": 85,
+      "180_rate_pct": 5.12,
+      "starting_legs": 187,
+      "p_hold": 0.7219
+    },
+    {
+      "player": "Wattimena",
+      "matches_played": 33,
+      "mean_ppr": 95.2,
+      "turn_score_std": 39.59,
+      "non_co_visits": 1400,
+      "180_count": 84,
+      "180_rate_pct": 6.0,
+      "starting_legs": 158,
+      "p_hold": 0.7405
+    },
+    {
+      "player": "O'Connor",
+      "matches_played": 33,
+      "mean_ppr": 94.33,
+      "turn_score_std": 39.88,
+      "non_co_visits": 1433,
+      "180_count": 90,
+      "180_rate_pct": 6.28,
+      "starting_legs": 160,
+      "p_hold": 0.65
+    },
+    {
+      "player": "Hunt",
+      "matches_played": 32,
+      "mean_ppr": 91.35,
+      "turn_score_std": 40.16,
+      "non_co_visits": 1385,
+      "180_count": 74,
+      "180_rate_pct": 5.34,
+      "starting_legs": 150,
+      "p_hold": 0.6
+    },
+    {
+      "player": "Aspinall",
+      "matches_played": 32,
+      "mean_ppr": 95.39,
+      "turn_score_std": 42.59,
+      "non_co_visits": 1555,
+      "180_count": 128,
+      "180_rate_pct": 8.23,
+      "starting_legs": 176,
+      "p_hold": 0.6761
+    },
+    {
+      "player": "Woodhouse",
+      "matches_played": 30,
+      "mean_ppr": 93.04,
+      "turn_score_std": 39.81,
+      "non_co_visits": 1422,
+      "180_count": 72,
+      "180_rate_pct": 5.06,
+      "starting_legs": 154,
+      "p_hold": 0.6753
+    },
+    {
+      "player": "Zonneveld",
+      "matches_played": 29,
+      "mean_ppr": 94.0,
+      "turn_score_std": 42.47,
+      "non_co_visits": 1169,
+      "180_count": 95,
+      "180_rate_pct": 8.13,
+      "starting_legs": 128,
+      "p_hold": 0.6484
+    }
+  ],
+  "data_quality_notes": [
+    "MISS (579) and BUST (489) visits have turn_score=NULL and current_score=prev_score; mapped to 0 for the 0/BUST bucket in scoring_visit_distribution.",
+    "Trailing non-played rows (8,906) where opponent already checked out have turn_score=NULL and current_score=NULL and are excluded.",
+    "134 checkouts of 100 are tagged notable='100' instead of DO (2)/DO (3).",
+    "home_name/away_name use surnames in DartConnect (e.g., 'Smith' spans multiple competitor IDs); Phase 2 player profiles should resolve full names/IDs."
+  ]
+}

@@ -1,0 +1,278 @@
+---
+title: "Valószínűségi Darts-Modellezés és Piac-Kalibráció"
+subtitle: "Körönkénti DartConnect adatoktól a Monte Carlo leg-szimulátoron át a Walk-Forward backtestig (Mini Pilot Szakdolgozat)"
+author: "TipForge Darts Analytics"
+date: "2026-12-10"
+lang: hu
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-title: "Tartalomjegyzék"
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    smooth-scroll: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{python}
+import json
+from pathlib import Path
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+from IPython.display import Markdown, display
+
+ROOT = Path("..").resolve()
+EDA_PATH = ROOT / "data" / "processed" / "eda_summary.json"
+BT_PATH = ROOT / "data" / "processed" / "backtest_summary.json"
+
+with EDA_PATH.open("r", encoding="utf-8") as f:
+    eda = json.load(f)
+
+with BT_PATH.open("r", encoding="utf-8") as f:
+    bt = json.load(f)
+
+matches_df = pd.read_parquet(ROOT / "data" / "processed" / "matches.parquet")
+odds_df = pd.read_parquet(ROOT / "data" / "processed" / "odds.parquet")
+```
+
+::: {.callout-note appearance="simple"}
+## Vezetői Összefoglaló (1 percben)
+Ebben a dolgozatban megépítettük és leteszteltük egy **valószínűségi darts-elemző és fogadási modell** teljes prototípusát (**Mini Pilot**). Ahelyett, hogy csak a végeredményre vagy a meccsátlagra (`PPR`) hagyatkoznánk, **minden egyes 3-nyilas dobáskört** kinyertünk `1 416` profi meccsből (`14 284` leg, `159 122` kör), összekapcsoltuk a bukmékerek záró szorzóival (`OddsPortal`), és megvizsgáltuk, mennyire pontosan tudja egy virtuális leg-szimulátor megjósolni a meccsek kimenetelét.
+:::
+
+---
+
+## Bevezetés és Motiváció — Miért pont a darts?
+
+Ha valaki sportfogadási modellt akar építeni, a foci vagy a kosárlabda rendkívül zajos: 22 játékos mozog egyszerre, egyetlen rossz bírói ítélet, egy piros lap vagy egy megpattanó lövés mindent felboríthat.
+
+A **darts** ezzel szemben szinte **tiszta matematika**:
+
+1. **Nincs bírói hiba és csapattársi kémia:** Két játékos áll a tábla előtt, felváltva dobnak, és pontosan ugyanazok a szabályok vonatkoznak rájuk (`501`-ről le `0`-ra, dupla kiszállóval).
+2. **A sima átlag (`PPR`) becsapós:** Képzelj el két játékost, akiknek egyformán `95`-ös a 3-nyilas átlaga.
+   - **„A” játékos** szinte minden körben `95` és `100` között dob (nagyon stabil).
+   - **„B” játékos** hol `180`-at dob, hol `26`-ot (hullámzó, nagy szórású).
+   Bár az átlaguk azonos, egy rövid legben teljesen másképp viselkednek: „B” néha 11 nyíl alatt lezárja a leget, máskor viszont beragad. Ezért kellenek a **körönkénti (visit-by-visit) adatok**!
+3. **Egy motor, több piac:** Ha pontosan tudjuk, mekkora eséllyel nyer meg egy játékos *egyetlen leget*, akkor egy számítógépes szimulációval egyszerre kapunk valószínűséget a **meccsgyőztesre (`1/2`)**, a **hendikepre (`-1.5`, `-2.5`)**, az **összes leg számára (`Over/Under`)**, sőt még a **`180`-ak számára** is.
+
+---
+
+## Adatgyűjtés és Rendszerarchitektúra
+
+A projekt két egymást kiegészítő adatforrást köt össze:
+
+- **DartConnect (`tv.dartconnect.com` & `recap.dartconnect.com`):** Innen jönnek a meccsek „GPS-adatai” — minden egyes kör, maradék pont, `180`-ak és kiszálló nyilak.
+- **OddsPortal (`oddsportal.com/darts/...`):** Innen jönnek a bukmékerek végső, meccs előtti szorzói (**closing odds**), amelyekkel összemérjük a modellünket.
+
+```{mermaid}
+flowchart TD
+    DC["DartConnect API & Recap\n(1 416 meccs, 159 122 kör)"] --> DB["SQLite & Parquet Adattár"]
+    OP["OddsPortal Closing Odds\n(362 párosított szorzó)"] --> DB
+    DB --> F1["1. Fázis: Feltáró Elemzés (EDA)"]
+    DB --> F2["2. Fázis: Meccs Előtti Játékos-profil\n(EMA + Bayesian Shrinkage)"]
+    F2 --> F3["3. Fázis: Monte Carlo Leg-szimulátor\n(10 000 virtuális leg)"]
+    F3 --> F4["4-5. Fázis: L2 Kalibráció &\nWalk-Forward Backtest"]
+    OP --> F4
+```
+
+### A Mini Pilot adatbázis mérőszámai
+
+```{python}
+counts = eda["dataset_counts"]
+by_type = counts["by_tournament_type"]
+
+summary_rows = [
+    {"Kategória": "Floor (Players Championship 2025)", "Tornák": by_type["Floor"]["tournaments"], "Meccsek": by_type["Floor"]["matches"], "Legek": by_type["Floor"]["legs"], "Körök": by_type["Floor"]["turns"]},
+    {"Kategória": "TV Színpad (UK Open 2024 + 2025)", "Tornák": by_type["TV"]["tournaments"], "Meccsek": by_type["TV"]["matches"], "Legek": by_type["TV"]["legs"], "Körök": by_type["TV"]["turns"]},
+    {"Kategória": "WDF (Lakeside 2026)", "Tornák": by_type["WDF"]["tournaments"], "Meccsek": by_type["WDF"]["matches"], "Legek": by_type["WDF"]["legs"], "Körök": by_type["WDF"]["turns"]},
+    {"Kategória": "ÖSSZESEN", "Tornák": counts["total"]["tournaments"], "Meccsek": counts["total"]["matches"], "Legek": counts["total"]["legs"], "Körök": counts["total"]["turns"]},
+]
+df_counts = pd.DataFrame(summary_rows)
+display(Markdown(df_counts.to_markdown(index=False)))
+```
+
+A két adatforrás összekapcsolásakor a **UK Open 2025 (`pdcuko25`)** tornán a letöltött `157` DartConnect meccsből **`153` (`97.5%`)** sikeresen párosult az OddsPortal záró szorzóival, a **UK Open 2024 (`pdcuko24`)** tornán pedig **`76`** meccs — így összesen **`229`** teljes értékű, closing oddsszal ellátott meccsen tudtuk tesztelni a modellt.
+
+---
+
+## Feltáró Adatelemzés (1. Fázis) — Mit mutatnak a körök?
+
+Mielőtt bármilyen predikciós modellt írnánk, meg kell értenünk magát a játékot a számok nyelvén.
+
+### Pontszerzési eloszlás (Amikor még messze a kiszálló)
+
+Megvizsgáltunk **`{python} f"{eda['scoring_visit_distribution']['total_non_checkout_visits']:,}".replace(",", " ")`** nem-kiszálló kört. A játékosok átlagos körpontszáma a pontszerző fázisban (`>170` maradék) **`{python} eda['scoring_visit_distribution']['scoring_phase_gt170_mean']`** (`± {python} eda['scoring_visit_distribution']['scoring_phase_gt170_std']` szórás).
+
+```{python}
+buckets = eda["scoring_visit_distribution"]["buckets"]
+bucket_df = pd.DataFrame([
+    {"Kategória": k, "Darabszám": v["count"], "Arány (%)": v["pct"]}
+    for k, v in buckets.items()
+])
+fig_buckets = px.bar(
+    bucket_df,
+    x="Kategória",
+    y="Arány (%)",
+    text="Arány (%)",
+    title="3-nyilas körök eloszlása a Mini Pilotban (interaktív)",
+    color="Arány (%)",
+    color_continuous_scale="Blues",
+)
+fig_buckets.update_traces(texttemplate="%{text:.2f}%", textposition="outside")
+fig_buckets.update_layout(showlegend=False, yaxis_range=[0, 40])
+fig_buckets.show()
+```
+
+![Körönkénti ponteloszlás](../reports/figures/eda_turn_score_dist.png)
+
+### Kezdési előny (`p_hold`) — Mennyit ér, ha te dobsz először?
+
+A dartsban óriási előny az első dobás joga, mert hamarabb érsz el a kiszállóhoz. A **`14 284`** elemzett legben a kezdő játékos **`62.35%`**-ban nyerte meg a saját legjét (`p_hold = 0.6235`), és **`37.65%`**-ban sikerült brékelnie az ellenfélnek.
+
+- **Floor (`Players Championship 2025`):** `62.51%`
+- **TV Színpad (`UK Open`):** `62.56%`
+- **WDF (`Lakeside 2026`):** `60.55%`
+
+![Kezdési előny (p_hold) tornatípusonként](../reports/figures/eda_phold_by_stage.png)
+
+### Kiszálló-hatékonyság és a nyerő nyíl (`DO 1 / 2 / 3`)
+
+Amikor a játékos **`170` vagy annál kevesebb** pontra ér, elkezdődik a kiszállózás. A `40 016` kiszállózónás kör adatai alapján drámai a különbség a három zóna között:
+
+- **`<= 40` pont (egyszerű dupla):** **`70.11%`** siker (`7 666 / 10 935` kör)
+- **`41–100` pont (2–3 nyilas kombináció):** **`42.84%`** siker (`5 172 / 12 073` kör)
+- **`101–170` pont (nagy kiszálló):** **`8.50%`** siker (`1 446 / 17 008` kör)
+
+Ha pedig sikerül kiszállni, a nyerő nyíl eloszlása: `DO (1)` (első nyílra): **`24.36%`**, `DO (2)`: **`33.23%`**, `DO (3)`: **`41.47%`**.
+
+![Kiszálló zónák és DO (1|2|3) megoszlás](../reports/figures/eda_checkout_zones_and_do.png)
+
+### Hány nyílból nyerik meg a leget?
+
+Átlagosan **`15.89`** nyílra van szükség egy leg megnyeréséhez (medián: `15` nyíl). Jól látszik a szintkülönbség a PDC profik (`~15.7` nyíl) és a WDF Lakeside mezőny (`18.0` nyíl) között:
+
+![Nyertes leg nyílszám eloszlása](../reports/figures/eda_leg_darts_dist.png)
+
+---
+
+## Módszertan — A 3 Szintű Modell
+
+### 2. Fázis: Meccs előtti játékos-profil („Tilos a jövőből puskázni!”)
+
+A legnagyobb hiba egy sportmodellnél a **jövőbeli adatszivárgás (data leakage)** — vagyis amikor a gép olyan későbbi meccsekből tanul, amik a vizsgált mérkőzés pillanatában még meg sem történtek.
+
+A `features/player_profiles.py` modul szigorúan időrendben halad végig az összes meccsen, és két okos trükköt használ:
+
+1. **EMA (Exponenciális Mozgóátlag):** A legutóbbi meccsek nagyobb súlyt kapnak, mint a hónapokkal ezelőttiek, így a modell követi a játékos aktuális formáját.
+2. **Bayesian Shrinkage (Zsugorítás a mezőnyátlag felé):** Ha egy játékosról még csak `1–2` meccsünk van, nem hihetjük el vakon, hogy ő a világ legjobbja vagy legrosszabbja. A profilját ilyenkor a mezőnyátlag (`prior`) felé húzzuk (`shrinkage_legs = 100`), és csak akkor „engedjük el a kezét”, ha már elég leget játszott.
+
+### 3. Fázis: Monte Carlo Leg-szimulátor („10 000 virtuális leg”)
+
+A `models/leg_simulator.py` modul két játékos profilját fogja, és másodpercek alatt lejátszik egymás ellen **`10 000` virtuális leget** (úgy, hogy felváltva kezdenek):
+
+```{mermaid}
+flowchart LR
+    S["Leg Indul (501)"] --> P1["Pontszerző Fázis (>170)"]
+    P1 -->|"mintavételezett 3-nyilas kör"| P1
+    P1 -->|"maradék <= 170"| P2["Kiszálló Fázis (<=170)"]
+    P2 -->|"elrontott dupla / BUST"| P2
+    P2 -->|"találat: DO(1), DO(2) vagy DO(3)"| W["Leg Megnyerve"]
+    W --> M["Meccs Aggregáció\n(First to K legs / Best of S sets)"]
+    M --> OUT["Meccsgyőztes, Hendikep,\nOver/Under, 180-ak"]
+```
+
+### 4–5. Fázis: Kalibráció és Walk-Forward Backtest
+
+A szimulátor nyers valószínűségét egy **L2 regularizált Logisztikus Regresszió** hangolja finomra, majd szigorúan időrendi **Walk-Forward** módszerrel teszteljük:
+- Az első `80` meccsen tanul a kalibrátor, majd a következő `25` meccsen élesben „tippel” (anélkül, hogy látná őket).
+- Utána azokat is hozzáveszi a múlthoz, újratanul, és lép tovább a következő `25` meccsre.
+
+---
+
+## Eredmények és Kritikus Értékelés (Mit mutat a Mini Pilot?)
+
+A `models/calibrate_and_bet.py` futtatása a **`229`** párosított UK Open meccsen (`149` out-of-sample Walk-Forward tesztmeccs) az alábbi pontos eredményeket adta:
+
+```{python}
+eb = bt["economic_backtest"]
+metrics_df = pd.DataFrame([
+    {"Modell / Stratégia": "Piac (margin-tisztított closing odds)", "LogLoss (kisebb jobb)": round(bt["logloss_market"], 4), "Brier-score (kisebb jobb)": round(bt["brier_market"], 4)},
+    {"Modell / Stratégia": "Nyers Monte Carlo Szimulátor", "LogLoss (kisebb jobb)": round(bt["logloss_raw_sim"], 4), "Brier-score (kisebb jobb)": round(bt["brier_raw_sim"], 4)},
+    {"Modell / Stratégia": "Walk-Forward Kalibrált (OOS, n=149)", "LogLoss (kisebb jobb)": round(bt["logloss_calibrated_oos"], 4), "Brier-score (kisebb jobb)": round(bt["brier_calibrated_oos"], 4)},
+])
+display(Markdown(metrics_df.to_markdown(index=False)))
+```
+
+```{python}
+roi_df = pd.DataFrame([
+    {
+        "Edge küszöb": ">= +2%",
+        "Fogadások száma": eb["edge_0.02"]["n_bets"],
+        "Találati arány": f"{eb['edge_0.02']['win_rate']*100:.2f}%",
+        "Flat Profit (egység)": round(eb["edge_0.02"]["total_profit"], 2),
+        "Flat ROI": f"{eb['edge_0.02']['roi_pct']:.2f}%",
+        "Z-score": round(eb["edge_0.02"]["z_score"], 2),
+        "0.25x Kelly ROI": f"{eb['edge_0.02']['kelly_roi_pct']:.2f}%",
+    },
+    {
+        "Edge küszöb": ">= +5%",
+        "Fogadások száma": eb["edge_0.05"]["n_bets"],
+        "Találati arány": f"{eb['edge_0.05']['win_rate']*100:.2f}%",
+        "Flat Profit (egység)": round(eb["edge_0.05"]["total_profit"], 2),
+        "Flat ROI": f"{eb['edge_0.05']['roi_pct']:.2f}%",
+        "Z-score": round(eb["edge_0.05"]["z_score"], 2),
+        "0.25x Kelly ROI": f"{eb['edge_0.05']['kelly_roi_pct']:.2f}%",
+    },
+])
+display(Markdown(roi_df.to_markdown(index=False)))
+```
+
+![Kalibrációs görbe és szimulált vs. piaci valószínűségek](../reports/figures/backtest_calibration_and_probs.png)
+
+![Kumulatív Walk-Forward ROI görbe](../reports/figures/backtest_cumulative_roi.png)
+
+### Az 5 legnagyobb eltérés a modell és a bukmékerek között
+
+```{python}
+disc_df = pd.DataFrame([
+    {
+        "Dátum": d["match_date"],
+        "Meccs": f"{d['home_name']} {d['home_score']}-{d['away_score']} {d['away_name']}",
+        "Odds": f"{d['home_odds']} / {d['away_odds']}",
+        "Piac (%)": f"{d['p_mkt_home']*100:.1f}%",
+        "Nyers Szim (%)": f"{d['p_sim_home']*100:.1f}%",
+        "Kalibrált (%)": f"{d['p_cal_home']*100:.1f}%",
+    }
+    for d in bt["top5_discrepancies"]
+])
+display(Markdown(disc_df.to_markdown(index=False)))
+```
+
+::: {.callout-important}
+## Miért lett negatív az ROI a Mini Pilotban? (Őszinte tudományos diagnózis)
+Ez a legtanulságosabb eredményünk — és pontosan mutatja, hogy a rendszerünk **nem csal** (nincs jövőbeli adatszivárgás):
+
+1. **Időrendi „hidegindítás” probléma:** A Mini Pilotban a **UK Open 2024** (`2024. március`) *korábban* volt, mint a 8 darab **Players Championship 2025** torna (`2025. szeptember–október`). Sőt, még a **UK Open 2025** (`2025. március`) is *megelőzte* ezeket a késő 2025-ös floor tornákat!
+2. **A `shrinkage_legs = 100` hatása:** Mivel szigorúan csak a múltból számoltunk, a legtöbb játékosnak `0–3` meccse volt a célmeccs előtt. Ezért a Bayesian shrinkage erősen a `0.50`-es mezőnyátlag felé húzta őket (`p_sim` `0.35–0.65` közé szorult).
+3. **Következmény:** A modell „túl lapos” esélyeket látott — például amikor a bukméker `1.15`-re adta Littlert vagy Searle-t (`~83–85%`), a hideg szimulátor csak `53–57%`-ot adott nekik, így a modell rengeteg gyenge underdogra fogadott a világ egyik legélesebb záró piaca ellen.
+:::
+
+---
+
+## Következtetések és Következő Lépések (Go / No-Go)
+
+### Mit bizonyított a Mini Pilot?
+- **Technikai & Architektúra Go:** A teljes lánc (`DartConnect` → `OddsPortal` → `Parquet` → `Pre-Match Profilok` → `Monte Carlo Szimulátor` → `Walk-Forward Kalibráció`) hibamentesen fut, **24/24** automatizált teszt zöld, és egy `10 000`-es szimuláció `< 0.5` másodperc alatt elkészül.
+- **Módszertani tisztaság:** A szigorú időrendi Walk-Forward azonnal leleplezte az adathiányból fakadó „hidegindítási” torzítást.
+
+### Mi kell a nyereséges élesítéshez?
+1. **Teljes `2022–2025` történeti gyűjtés (`~16 700` DartConnect meccs):** Hogy minden UK Open és TV Major meccs *előtt* már legyen `20–60+` korábbi `Players Championship` meccse a játékosoknak (így megszűnik a `0.50` felé húzó hidegindítás).
+2. **Teljes `OddsPortal` gyűjtés (`~1 500–2 500` meccs):** A 8 nagy PDC TV Major bevonása a `Z > 2.0` statisztikai szignifikancia eléréséhez.
+3. **Név-egyértelműsítés finomítása:** Az azonos vezetéknevű játékosok (`Smith`, `Williams` stb.) szétválasztása a DartConnect `home_id`/`away_id` alapján.

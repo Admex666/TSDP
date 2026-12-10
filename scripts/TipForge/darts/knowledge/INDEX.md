@@ -14,6 +14,7 @@ Canonical truth, runtime configuration, data sources, endpoints, ports, schemas.
 ### 2. Architectural Decisions (`knowledge/decisions/`)
 Numbered Architectural Decision Records (ADRs).
 - `001_data_and_modeling_architecture.md` — Visit-by-visit data bridging & 3-level probabilistic modeling pipeline.
+- `002_analysis_and_modeling_blueprint.md` — 5-phase EDA, pre-match feature engineering, simulation & walk-forward evaluation blueprint (with Mermaid diagrams).
 
 ### 3. Inviolable Rules (`knowledge/rules/`)
 Non-negotiable engineering principles, safety constraints, and QA quality gates.

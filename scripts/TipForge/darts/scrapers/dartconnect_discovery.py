@@ -179,17 +179,52 @@ class DartConnectDiscoveryClient:
         return []
 
     async def get_tournament_matches(self, tournament_id: str) -> dict[str, Any]:
-        """GET /event/{tournament_id}/state/matches returning completed & live matches."""
+        """Fetch completed & live matches for a tournament.
+
+        Uses POST /api/event/{tid}/matches (with XSRF token) as the reliable
+        primary endpoint, falling back to GET /event/{tid}/state/matches when
+        needed.
+        """
         tid = tournament_id.strip()
         if not tid:
             raise ValueError("tournament_id must not be empty")
-        url = f"{self.base_url}/event/{tid}/state/matches"
-        response = await self.client.get(
-            url,
+
+        token = await self._ensure_xsrf_token("pdc")
+        post_url = f"{self.base_url}/api/event/{tid}/matches"
+        response = await self.client.post(
+            post_url,
+            headers=self._xsrf_headers("pdc", token),
+            json={},
+        )
+        if response.status_code == 419:
+            token = await self.fetch_xsrf_token("pdc")
+            response = await self.client.post(
+                post_url,
+                headers=self._xsrf_headers("pdc", token),
+                json={},
+            )
+
+        if response.status_code == 200:
+            data = response.json()
+            payload = data.get("payload") if isinstance(data, dict) else None
+            if isinstance(payload, dict):
+                completed = payload.get("completed") or []
+                live = payload.get("live") or []
+                if completed or live:
+                    return {
+                        "tournament_id": tid,
+                        "matches_completed": completed,
+                        "matches_live": live,
+                        "raw": data,
+                    }
+
+        state_url = f"{self.base_url}/event/{tid}/state/matches"
+        state_resp = await self.client.get(
+            state_url,
             headers={"Accept": "application/json"},
         )
-        response.raise_for_status()
-        data = response.json()
+        state_resp.raise_for_status()
+        data = state_resp.json()
         completed = data.get("matches_completed") or []
         live = data.get("matches_live") or []
         return {
