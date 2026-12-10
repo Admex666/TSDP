@@ -1,0 +1,11 @@
+# Large local databases & processed binary tables (kept locally, not pushed to GitHub)
+data/raw/*.db
+data/raw/*.db-*
+data/processed/*.parquet
+data/processed/full/*.parquet
+
+# Python & test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/

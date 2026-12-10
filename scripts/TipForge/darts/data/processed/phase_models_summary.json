@@ -1,0 +1,454 @@
+{
+  "dataset": {
+    "n_matched": 1163,
+    "n_walkforward_oos": 1013,
+    "n_warm_matched": 351,
+    "n_cold_matched": 812,
+    "min_train_size": 150,
+    "step_size": 50,
+    "boundaries_szeles_kiszallo": {
+      "tomegeles_min": 241,
+      "setup_min": 131,
+      "kiszallo_min": 41
+    },
+    "ema_alphas": {
+      "ppr": 0.15,
+      "tomegeles": 0.15,
+      "setup": 0.15,
+      "kiszallo": 0.1,
+      "befejezes": 0.06,
+      "osszesitett": 0.15
+    },
+    "prior_weight": 5
+  },
+  "models": [
+    {
+      "key": "market",
+      "label": "Market (Closing Odds)",
+      "short_label": "Market",
+      "features": [],
+      "metrics": {
+        "overall": {
+          "n": 1013,
+          "logloss": 0.62043,
+          "brier": 0.21697,
+          "roc_auc": 0.70316,
+          "corr_with_mkt": 1.0
+        },
+        "warm_ge10": {
+          "n": 337,
+          "logloss": 0.58413,
+          "brier": 0.20134,
+          "roc_auc": 0.74237
+        },
+        "betting": {
+          "edge_0.02": {
+            "n_bets": 9,
+            "roi_pct": -7.78,
+            "z_score": -0.25,
+            "total_profit": -0.7
+          },
+          "edge_0.05": {
+            "n_bets": 3,
+            "roi_pct": -42.67,
+            "z_score": -0.61,
+            "total_profit": -1.28
+          },
+          "uk_open_edge_0.02": {
+            "n_bets": 3,
+            "roi_pct": 12.0,
+            "z_score": 0.25,
+            "total_profit": 0.36
+          },
+          "uk_open_edge_0.05": {
+            "n_bets": 1,
+            "roi_pct": -100.0,
+            "z_score": -1.21,
+            "total_profit": -1.0
+          }
+        }
+      },
+      "meta": {
+        "n_folds": 0,
+        "coefs_mean": {},
+        "pca_explained_variance_ratio_mean": []
+      }
+    },
+    {
+      "key": "raw_sim",
+      "label": "Raw Monte Carlo Sim",
+      "short_label": "Raw Sim",
+      "features": [],
+      "metrics": {
+        "overall": {
+          "n": 1013,
+          "logloss": 0.77267,
+          "brier": 0.26856,
+          "roc_auc": 0.60477,
+          "corr_with_mkt": 0.40381
+        },
+        "warm_ge10": {
+          "n": 337,
+          "logloss": 0.71858,
+          "brier": 0.2436,
+          "roc_auc": 0.65312
+        },
+        "betting": {
+          "edge_0.02": {
+            "n_bets": 904,
+            "roi_pct": 1.84,
+            "z_score": 0.43,
+            "total_profit": 16.65
+          },
+          "edge_0.05": {
+            "n_bets": 805,
+            "roi_pct": 5.43,
+            "z_score": 1.18,
+            "total_profit": 43.75
+          },
+          "uk_open_edge_0.02": {
+            "n_bets": 168,
+            "roi_pct": -4.62,
+            "z_score": -0.48,
+            "total_profit": -7.77
+          },
+          "uk_open_edge_0.05": {
+            "n_bets": 152,
+            "roi_pct": -1.55,
+            "z_score": -0.15,
+            "total_profit": -2.35
+          }
+        }
+      },
+      "meta": {
+        "n_folds": 0,
+        "coefs_mean": {},
+        "pca_explained_variance_ratio_mean": []
+      }
+    },
+    {
+      "key": "model_a_ppr",
+      "label": "Model A: PPR only",
+      "short_label": "Model A (PPR)",
+      "features": [
+        "d_ema_ppr"
+      ],
+      "metrics": {
+        "overall": {
+          "n": 1013,
+          "logloss": 0.68642,
+          "brier": 0.24659,
+          "roc_auc": 0.55642,
+          "corr_with_mkt": 0.18715
+        },
+        "warm_ge10": {
+          "n": 337,
+          "logloss": 0.67129,
+          "brier": 0.23917,
+          "roc_auc": 0.62621
+        },
+        "betting": {
+          "edge_0.02": {
+            "n_bets": 853,
+            "roi_pct": -2.33,
+            "z_score": -0.43,
+            "total_profit": -19.84
+          },
+          "edge_0.05": {
+            "n_bets": 744,
+            "roi_pct": -2.6,
+            "z_score": -0.43,
+            "total_profit": -19.38
+          },
+          "uk_open_edge_0.02": {
+            "n_bets": 156,
+            "roi_pct": -8.51,
+            "z_score": -0.74,
+            "total_profit": -13.28
+          },
+          "uk_open_edge_0.05": {
+            "n_bets": 136,
+            "roi_pct": -9.05,
+            "z_score": -0.71,
+            "total_profit": -12.31
+          }
+        }
+      },
+      "meta": {
+        "n_folds": 21,
+        "coefs_mean": {
+          "d_ema_ppr": 0.1485
+        },
+        "pca_explained_variance_ratio_mean": [],
+        "pca_cumulative_variance_mean": null
+      }
+    },
+    {
+      "key": "model_b_phases",
+      "label": "Model B: 4 Fázis-index",
+      "short_label": "Model B (4 Fázis)",
+      "features": [
+        "d_ema_tomegeles",
+        "d_ema_setup",
+        "d_ema_kiszallo",
+        "d_ema_befejezes"
+      ],
+      "metrics": {
+        "overall": {
+          "n": 1013,
+          "logloss": 0.69086,
+          "brier": 0.24855,
+          "roc_auc": 0.5323,
+          "corr_with_mkt": 0.12133
+        },
+        "warm_ge10": {
+          "n": 337,
+          "logloss": 0.67067,
+          "brier": 0.23882,
+          "roc_auc": 0.58096
+        },
+        "betting": {
+          "edge_0.02": {
+            "n_bets": 878,
+            "roi_pct": -0.87,
+            "z_score": -0.17,
+            "total_profit": -7.68
+          },
+          "edge_0.05": {
+            "n_bets": 755,
+            "roi_pct": -2.53,
+            "z_score": -0.43,
+            "total_profit": -19.07
+          },
+          "uk_open_edge_0.02": {
+            "n_bets": 157,
+            "roi_pct": -2.64,
+            "z_score": -0.23,
+            "total_profit": -4.14
+          },
+          "uk_open_edge_0.05": {
+            "n_bets": 134,
+            "roi_pct": -7.18,
+            "z_score": -0.57,
+            "total_profit": -9.62
+          }
+        }
+      },
+      "meta": {
+        "n_folds": 21,
+        "coefs_mean": {
+          "d_ema_tomegeles": -0.016,
+          "d_ema_setup": 0.1135,
+          "d_ema_kiszallo": -0.1809,
+          "d_ema_befejezes": 0.3029
+        },
+        "pca_explained_variance_ratio_mean": [],
+        "pca_cumulative_variance_mean": null
+      }
+    },
+    {
+      "key": "model_c_pca",
+      "label": "Model C: PCA (Fázisok + PPR -> 3 PC)",
+      "short_label": "Model C (PCA 3)",
+      "features": [
+        "d_ema_ppr",
+        "d_ema_tomegeles",
+        "d_ema_setup",
+        "d_ema_kiszallo",
+        "d_ema_befejezes"
+      ],
+      "metrics": {
+        "overall": {
+          "n": 1013,
+          "logloss": 0.68872,
+          "brier": 0.24749,
+          "roc_auc": 0.54103,
+          "corr_with_mkt": 0.12519
+        },
+        "warm_ge10": {
+          "n": 337,
+          "logloss": 0.67172,
+          "brier": 0.23932,
+          "roc_auc": 0.58057
+        },
+        "betting": {
+          "edge_0.02": {
+            "n_bets": 874,
+            "roi_pct": -1.05,
+            "z_score": -0.2,
+            "total_profit": -9.15
+          },
+          "edge_0.05": {
+            "n_bets": 758,
+            "roi_pct": -1.24,
+            "z_score": -0.21,
+            "total_profit": -9.42
+          },
+          "uk_open_edge_0.02": {
+            "n_bets": 158,
+            "roi_pct": -4.36,
+            "z_score": -0.39,
+            "total_profit": -6.89
+          },
+          "uk_open_edge_0.05": {
+            "n_bets": 134,
+            "roi_pct": -5.17,
+            "z_score": -0.41,
+            "total_profit": -6.93
+          }
+        }
+      },
+      "meta": {
+        "n_folds": 21,
+        "coefs_mean": {},
+        "pca_explained_variance_ratio_mean": [
+          0.7493,
+          0.0991,
+          0.0746
+        ],
+        "pca_cumulative_variance_mean": 0.923
+      }
+    },
+    {
+      "key": "model_d_pure",
+      "label": "Model D: Pure Model (Sim + 4 Fázis + PPR)",
+      "short_label": "Model D (Pure)",
+      "features": [
+        "logit_sim_home",
+        "d_ema_ppr",
+        "d_ema_tomegeles",
+        "d_ema_setup",
+        "d_ema_kiszallo",
+        "d_ema_befejezes"
+      ],
+      "metrics": {
+        "overall": {
+          "n": 1013,
+          "logloss": 0.68952,
+          "brier": 0.24771,
+          "roc_auc": 0.55306,
+          "corr_with_mkt": 0.18795
+        },
+        "warm_ge10": {
+          "n": 337,
+          "logloss": 0.66684,
+          "brier": 0.2371,
+          "roc_auc": 0.59054
+        },
+        "betting": {
+          "edge_0.02": {
+            "n_bets": 871,
+            "roi_pct": -0.33,
+            "z_score": -0.06,
+            "total_profit": -2.88
+          },
+          "edge_0.05": {
+            "n_bets": 761,
+            "roi_pct": -1.49,
+            "z_score": -0.26,
+            "total_profit": -11.33
+          },
+          "uk_open_edge_0.02": {
+            "n_bets": 159,
+            "roi_pct": -2.73,
+            "z_score": -0.25,
+            "total_profit": -4.34
+          },
+          "uk_open_edge_0.05": {
+            "n_bets": 138,
+            "roi_pct": -2.43,
+            "z_score": -0.2,
+            "total_profit": -3.36
+          }
+        }
+      },
+      "meta": {
+        "n_folds": 21,
+        "coefs_mean": {
+          "logit_sim_home": 0.2546,
+          "d_ema_ppr": 0.0323,
+          "d_ema_tomegeles": -0.1502,
+          "d_ema_setup": 0.0633,
+          "d_ema_kiszallo": -0.2235,
+          "d_ema_befejezes": 0.2732
+        },
+        "pca_explained_variance_ratio_mean": [],
+        "pca_cumulative_variance_mean": null
+      }
+    },
+    {
+      "key": "model_e_hybrid",
+      "label": "Model E: Hibrid (Piac + Sim + 4 Fázis + PPR)",
+      "short_label": "Model E (Hibrid)",
+      "features": [
+        "logit_mkt_home",
+        "logit_sim_home",
+        "d_ema_ppr",
+        "d_ema_tomegeles",
+        "d_ema_setup",
+        "d_ema_kiszallo",
+        "d_ema_befejezes"
+      ],
+      "metrics": {
+        "overall": {
+          "n": 1013,
+          "logloss": 0.63817,
+          "brier": 0.22443,
+          "roc_auc": 0.68301,
+          "corr_with_mkt": 0.92048
+        },
+        "warm_ge10": {
+          "n": 337,
+          "logloss": 0.59367,
+          "brier": 0.20631,
+          "roc_auc": 0.72462
+        },
+        "betting": {
+          "edge_0.02": {
+            "n_bets": 572,
+            "roi_pct": -2.32,
+            "z_score": -0.5,
+            "total_profit": -13.29
+          },
+          "edge_0.05": {
+            "n_bets": 336,
+            "roi_pct": -1.38,
+            "z_score": -0.24,
+            "total_profit": -4.63
+          },
+          "uk_open_edge_0.02": {
+            "n_bets": 125,
+            "roi_pct": 2.08,
+            "z_score": 0.24,
+            "total_profit": 2.6
+          },
+          "uk_open_edge_0.05": {
+            "n_bets": 82,
+            "roi_pct": 4.18,
+            "z_score": 0.38,
+            "total_profit": 3.43
+          }
+        }
+      },
+      "meta": {
+        "n_folds": 21,
+        "coefs_mean": {
+          "logit_mkt_home": 0.9067,
+          "logit_sim_home": -0.0555,
+          "d_ema_ppr": 0.0905,
+          "d_ema_tomegeles": -0.1783,
+          "d_ema_setup": 0.0864,
+          "d_ema_kiszallo": -0.2346,
+          "d_ema_befejezes": 0.3957
+        },
+        "pca_explained_variance_ratio_mean": [],
+        "pca_cumulative_variance_mean": null
+      }
+    }
+  ],
+  "figures": [
+    "E:\\Data\\TSDP\\scripts\\TipForge\\darts\\reports\\figures\\full_phase_models_comparison.png",
+    "E:\\Data\\TSDP\\scripts\\TipForge\\darts\\reports\\figures\\full_phase_models_roi.png"
+  ],
+  "elapsed_seconds": 32.05
+}

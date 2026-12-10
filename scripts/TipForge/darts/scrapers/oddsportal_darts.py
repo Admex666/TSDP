@@ -26,7 +26,7 @@ import config
 
 logger = logging.getLogger(__name__)
 
-ODDSPORTAL_BASE_URL = "https://www.oddsportal.com"
+ODDSPORTAL_BASE_URL = config.ODDSPORTAL_BASE_URL
 
 _DATE_HEADER_RE = re.compile(
     r"^(?P<date>\d{2}\s+[A-Za-z]{3}\s+\d{4})(?:\s*-\s*(?P<stage>.+))?$"
@@ -223,7 +223,7 @@ def scrape_oddsportal_results(
                     if parsed is None:
                         continue
                     href = raw.get("href", "")
-                    full_url = urljoin(ODDSPORTAL_BASE_URL, href)
+                    full_url = urljoin(config.ODDSPORTAL_BASE_URL, href)
                     if full_url in seen_urls:
                         continue
                     seen_urls.add(full_url)
@@ -304,12 +304,69 @@ def ensure_odds_table(conn: sqlite3.Connection) -> None:
     )
 
 
+def _deduplicate_odds_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Deduplicate odds rows on logical key (tournament_slug, match_date, home_player, away_player)."""
+    deduped: dict[tuple[Any, Any, Any, Any], dict[str, Any]] = {}
+    for row in rows:
+        key = (
+            row.get("tournament_slug"),
+            row.get("match_date"),
+            row.get("home_player"),
+            row.get("away_player"),
+        )
+        existing = deduped.get(key)
+        if existing is None:
+            deduped[key] = row
+        else:
+            existing_has_odds = (
+                existing.get("home_odds") is not None
+                and existing.get("away_odds") is not None
+            )
+            new_has_odds = (
+                row.get("home_odds") is not None and row.get("away_odds") is not None
+            )
+            if new_has_odds or not existing_has_odds:
+                deduped[key] = row
+    return list(deduped.values())
+
+
+def get_scraped_slugs(db_path: Path | str) -> set[str]:
+    """Return tournament_slug values already stored in the SQLite `odds` table."""
+    path = Path(db_path)
+    if not path.exists():
+        return set()
+    with sqlite3.connect(path) as conn:
+        table_exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='odds'"
+        ).fetchone()
+        if not table_exists:
+            return set()
+        rows = conn.execute(
+            "SELECT DISTINCT tournament_slug FROM odds WHERE tournament_slug IS NOT NULL"
+        ).fetchall()
+    return {str(row[0]) for row in rows if row[0]}
+
+
 def save_odds_to_db(db_path: Path | str, rows: list[dict[str, Any]]) -> int:
-    """Upsert scraped OddsPortal rows into SQLite `odds` table."""
+    """Deduplicate and upsert scraped OddsPortal rows into SQLite `odds` table."""
+    deduped_rows = _deduplicate_odds_rows(rows)
+    if not deduped_rows:
+        return 0
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(path) as conn:
         ensure_odds_table(conn)
+        conn.executemany(
+            """
+            DELETE FROM odds
+            WHERE tournament_slug = :tournament_slug
+              AND match_date IS :match_date
+              AND home_player = :home_player
+              AND away_player = :away_player
+              AND match_url != :match_url
+            """,
+            deduped_rows,
+        )
         conn.executemany(
             """
             INSERT INTO odds (
@@ -332,10 +389,10 @@ def save_odds_to_db(db_path: Path | str, rows: list[dict[str, Any]]) -> int:
                 away_odds = excluded.away_odds,
                 scraped_at = excluded.scraped_at
             """,
-            rows,
+            deduped_rows,
         )
         conn.commit()
-    return len(rows)
+    return len(deduped_rows)
 
 
 def save_odds_to_csv(csv_path: Path | str, rows: list[dict[str, Any]]) -> Path:

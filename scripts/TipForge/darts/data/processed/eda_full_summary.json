@@ -1,0 +1,664 @@
+{
+  "dataset_counts": {
+    "total": {
+      "tournaments": 476,
+      "matches": 12793,
+      "legs": 62792,
+      "turns": 977382,
+      "odds": 2295,
+      "odds_tournaments": 37
+    },
+    "by_stage": {
+      "Floor": {
+        "tournaments": 124,
+        "matches": 1143,
+        "legs": 10387,
+        "turns": 113966
+      },
+      "Challenge_Other_PDC": {
+        "tournaments": 96,
+        "matches": 204,
+        "legs": 1449,
+        "turns": 17378
+      },
+      "TV": {
+        "tournaments": 8,
+        "matches": 315,
+        "legs": 3779,
+        "turns": 41722
+      },
+      "WDF_Lakeside": {
+        "tournaments": 5,
+        "matches": 159,
+        "legs": 2267,
+        "turns": 28308
+      },
+      "WDF_Other": {
+        "tournaments": 243,
+        "matches": 10972,
+        "legs": 44910,
+        "turns": 776008
+      }
+    },
+    "by_year": {
+      "2022": {
+        "tournaments": 95,
+        "matches": 0,
+        "legs": 0,
+        "turns": 0
+      },
+      "2023": {
+        "tournaments": 107,
+        "matches": 11377,
+        "legs": 48508,
+        "turns": 818260
+      },
+      "2024": {
+        "tournaments": 129,
+        "matches": 158,
+        "legs": 1914,
+        "turns": 21118
+      },
+      "2025": {
+        "tournaments": 144,
+        "matches": 1173,
+        "legs": 11095,
+        "turns": 121978
+      },
+      "2026": {
+        "tournaments": 1,
+        "matches": 85,
+        "legs": 1275,
+        "turns": 16026
+      }
+    }
+  },
+  "scoring_visit_distribution": {
+    "total_non_checkout_visits": 870942,
+    "buckets": {
+      "0/BUST": {
+        "count": 83066,
+        "pct": 9.54
+      },
+      "1-59": {
+        "count": 383975,
+        "pct": 44.09
+      },
+      "60-99": {
+        "count": 240030,
+        "pct": 27.56
+      },
+      "100-139": {
+        "count": 109615,
+        "pct": 12.59
+      },
+      "140-179": {
+        "count": 42262,
+        "pct": 4.85
+      },
+      "180": {
+        "count": 11994,
+        "pct": 1.38
+      }
+    },
+    "highlights": {
+      "180": {
+        "count": 11994,
+        "pct": 1.38
+      },
+      "140+": {
+        "count": 54256,
+        "pct": 6.23
+      },
+      "100+": {
+        "count": 163871,
+        "pct": 18.82
+      },
+      "<60": {
+        "count": 467041,
+        "pct": 53.62
+      }
+    },
+    "turn_score_non_null_mean": 67.43,
+    "turn_score_non_null_std": 37.34,
+    "effective_score_mean": 61.0,
+    "effective_score_std": 40.66,
+    "scoring_phase_gt170_mean": 69.86,
+    "scoring_phase_gt170_std": 39.29
+  },
+  "p_hold": {
+    "overall": {
+      "legs": 62792,
+      "holds": 36821,
+      "breaks": 25971,
+      "p_hold": 0.5864,
+      "p_break": 0.4136
+    },
+    "by_stage": {
+      "Floor": {
+        "legs": 10387,
+        "holds": 6519,
+        "breaks": 3868,
+        "p_hold": 0.6276,
+        "p_break": 0.3724
+      },
+      "Challenge_Other_PDC": {
+        "legs": 1449,
+        "holds": 882,
+        "breaks": 567,
+        "p_hold": 0.6087,
+        "p_break": 0.3913
+      },
+      "TV": {
+        "legs": 3779,
+        "holds": 2364,
+        "breaks": 1415,
+        "p_hold": 0.6256,
+        "p_break": 0.3744
+      },
+      "WDF_Lakeside": {
+        "legs": 2267,
+        "holds": 1353,
+        "breaks": 914,
+        "p_hold": 0.5968,
+        "p_break": 0.4032
+      },
+      "WDF_Other": {
+        "legs": 44910,
+        "holds": 25703,
+        "breaks": 19207,
+        "p_hold": 0.5723,
+        "p_break": 0.4277
+      }
+    }
+  },
+  "checkout_efficiency": {
+    "total_checkout_zone_visits": 300118,
+    "zones": {
+      "<=40": {
+        "visits": 110241,
+        "checkouts": 45525,
+        "checkout_rate_pct": 41.3
+      },
+      "41-100": {
+        "visits": 83820,
+        "checkouts": 17111,
+        "checkout_rate_pct": 20.41
+      },
+      "101-170": {
+        "visits": 106057,
+        "checkouts": 3438,
+        "checkout_rate_pct": 3.24
+      }
+    },
+    "total_winning_checkouts": 69626,
+    "do_dart_breakdown": {
+      "DO (1)": {
+        "count": 16725,
+        "pct_of_all_checkouts": 24.02,
+        "pct_of_do_tagged": 27.94
+      },
+      "DO (2)": {
+        "count": 20650,
+        "pct_of_all_checkouts": 29.66,
+        "pct_of_do_tagged": 34.5
+      },
+      "DO (3)": {
+        "count": 22481,
+        "pct_of_all_checkouts": 32.29,
+        "pct_of_do_tagged": 37.56
+      },
+      "other_notable_e_g_100": {
+        "count": 9770,
+        "pct_of_all_checkouts": 14.03
+      }
+    }
+  },
+  "winning_darts_distribution": {
+    "overall": {
+      "legs": 62792,
+      "mean": 22.45,
+      "median": 20.0,
+      "std": 8.8,
+      "min": 0,
+      "max": 177,
+      "buckets": {
+        "<=12": {
+          "count": 1935,
+          "pct": 3.08
+        },
+        "13-15": {
+          "count": 9939,
+          "pct": 15.83
+        },
+        "16-18": {
+          "count": 13169,
+          "pct": 20.97
+        },
+        "19-21": {
+          "count": 10956,
+          "pct": 17.45
+        },
+        "22+": {
+          "count": 26793,
+          "pct": 42.67
+        }
+      }
+    },
+    "by_stage": {
+      "Floor": {
+        "legs": 10387,
+        "mean": 15.64,
+        "median": 15.0,
+        "std": 2.54,
+        "min": 9,
+        "max": 30,
+        "buckets": {
+          "<=12": {
+            "count": 1037,
+            "pct": 9.98
+          },
+          "13-15": {
+            "count": 4604,
+            "pct": 44.32
+          },
+          "16-18": {
+            "count": 3581,
+            "pct": 34.48
+          },
+          "19-21": {
+            "count": 1004,
+            "pct": 9.67
+          },
+          "22+": {
+            "count": 161,
+            "pct": 1.55
+          }
+        }
+      },
+      "Challenge_Other_PDC": {
+        "legs": 1449,
+        "mean": 17.15,
+        "median": 17.0,
+        "std": 3.0,
+        "min": 9,
+        "max": 31,
+        "buckets": {
+          "<=12": {
+            "count": 65,
+            "pct": 4.49
+          },
+          "13-15": {
+            "count": 407,
+            "pct": 28.09
+          },
+          "16-18": {
+            "count": 579,
+            "pct": 39.96
+          },
+          "19-21": {
+            "count": 287,
+            "pct": 19.81
+          },
+          "22+": {
+            "count": 111,
+            "pct": 7.66
+          }
+        }
+      },
+      "TV": {
+        "legs": 3779,
+        "mean": 15.74,
+        "median": 15.0,
+        "std": 2.63,
+        "min": 10,
+        "max": 29,
+        "buckets": {
+          "<=12": {
+            "count": 396,
+            "pct": 10.48
+          },
+          "13-15": {
+            "count": 1591,
+            "pct": 42.1
+          },
+          "16-18": {
+            "count": 1316,
+            "pct": 34.82
+          },
+          "19-21": {
+            "count": 395,
+            "pct": 10.45
+          },
+          "22+": {
+            "count": 81,
+            "pct": 2.14
+          }
+        }
+      },
+      "WDF_Lakeside": {
+        "legs": 2267,
+        "mean": 17.88,
+        "median": 17.0,
+        "std": 3.58,
+        "min": 11,
+        "max": 39,
+        "buckets": {
+          "<=12": {
+            "count": 73,
+            "pct": 3.22
+          },
+          "13-15": {
+            "count": 579,
+            "pct": 25.54
+          },
+          "16-18": {
+            "count": 788,
+            "pct": 34.76
+          },
+          "19-21": {
+            "count": 534,
+            "pct": 23.56
+          },
+          "22+": {
+            "count": 293,
+            "pct": 12.92
+          }
+        }
+      },
+      "WDF_Other": {
+        "legs": 44910,
+        "mean": 24.98,
+        "median": 23.0,
+        "std": 9.07,
+        "min": 0,
+        "max": 177,
+        "buckets": {
+          "<=12": {
+            "count": 364,
+            "pct": 0.81
+          },
+          "13-15": {
+            "count": 2758,
+            "pct": 6.14
+          },
+          "16-18": {
+            "count": 6905,
+            "pct": 15.38
+          },
+          "19-21": {
+            "count": 8736,
+            "pct": 19.45
+          },
+          "22+": {
+            "count": 26147,
+            "pct": 58.22
+          }
+        }
+      }
+    }
+  },
+  "top_15_players_consistency": [
+    {
+      "player_id": "721209",
+      "player_name": "O Hara",
+      "matches_played": 28,
+      "mean_ppr": 74.55,
+      "turn_score_std": 39.75,
+      "non_co_visits": 711,
+      "180_count": 18,
+      "180_rate_pct": 2.53,
+      "starting_legs": 62,
+      "p_hold": 0.7742
+    },
+    {
+      "player_id": "697971",
+      "player_name": "McGuirk",
+      "matches_played": 25,
+      "mean_ppr": 88.85,
+      "turn_score_std": 41.24,
+      "non_co_visits": 710,
+      "180_count": 38,
+      "180_rate_pct": 5.35,
+      "starting_legs": 75,
+      "p_hold": 0.84
+    },
+    {
+      "player_id": "310680",
+      "player_name": "Davies",
+      "matches_played": 23,
+      "mean_ppr": 49.35,
+      "turn_score_std": 29.17,
+      "non_co_visits": 714,
+      "180_count": 0,
+      "180_rate_pct": 0.0,
+      "starting_legs": 38,
+      "p_hold": 0.5263
+    },
+    {
+      "player_id": "708528",
+      "player_name": "Dooley",
+      "matches_played": 21,
+      "mean_ppr": 64.01,
+      "turn_score_std": 32.87,
+      "non_co_visits": 609,
+      "180_count": 5,
+      "180_rate_pct": 0.82,
+      "starting_legs": 40,
+      "p_hold": 0.725
+    },
+    {
+      "player_id": "697989",
+      "player_name": "McKinlay",
+      "matches_played": 21,
+      "mean_ppr": 67.27,
+      "turn_score_std": 37.65,
+      "non_co_visits": 616,
+      "180_count": 6,
+      "180_rate_pct": 0.97,
+      "starting_legs": 45,
+      "p_hold": 0.7778
+    },
+    {
+      "player_id": "209606",
+      "player_name": "Finlay",
+      "matches_played": 20,
+      "mean_ppr": 49.98,
+      "turn_score_std": 32.74,
+      "non_co_visits": 495,
+      "180_count": 1,
+      "180_rate_pct": 0.2,
+      "starting_legs": 30,
+      "p_hold": 0.9667
+    },
+    {
+      "player_id": "611697",
+      "player_name": "Ugle",
+      "matches_played": 20,
+      "mean_ppr": 42.33,
+      "turn_score_std": 27.71,
+      "non_co_visits": 528,
+      "180_count": 1,
+      "180_rate_pct": 0.19,
+      "starting_legs": 25,
+      "p_hold": 0.76
+    },
+    {
+      "player_id": "690894",
+      "player_name": "Walsh",
+      "matches_played": 20,
+      "mean_ppr": 36.27,
+      "turn_score_std": 26.14,
+      "non_co_visits": 787,
+      "180_count": 0,
+      "180_rate_pct": 0.0,
+      "starting_legs": 28,
+      "p_hold": 0.5714
+    },
+    {
+      "player_id": "668517",
+      "player_name": "Gidgup",
+      "matches_played": 20,
+      "mean_ppr": 41.55,
+      "turn_score_std": 26.84,
+      "non_co_visits": 610,
+      "180_count": 0,
+      "180_rate_pct": 0.0,
+      "starting_legs": 23,
+      "p_hold": 0.6087
+    },
+    {
+      "player_id": "640581",
+      "player_name": "Littler",
+      "matches_played": 20,
+      "mean_ppr": 93.71,
+      "turn_score_std": 45.08,
+      "non_co_visits": 425,
+      "180_count": 38,
+      "180_rate_pct": 8.94,
+      "starting_legs": 48,
+      "p_hold": 0.875
+    },
+    {
+      "player_id": "725016",
+      "player_name": "McKeon",
+      "matches_played": 20,
+      "mean_ppr": 72.91,
+      "turn_score_std": 39.65,
+      "non_co_visits": 518,
+      "180_count": 11,
+      "180_rate_pct": 2.12,
+      "starting_legs": 40,
+      "p_hold": 0.7
+    },
+    {
+      "player_id": "317326",
+      "player_name": "Mathers",
+      "matches_played": 20,
+      "mean_ppr": 36.44,
+      "turn_score_std": 25.51,
+      "non_co_visits": 707,
+      "180_count": 0,
+      "180_rate_pct": 0.0,
+      "starting_legs": 27,
+      "p_hold": 0.7037
+    },
+    {
+      "player_id": "677790",
+      "player_name": "Lewis",
+      "matches_played": 20,
+      "mean_ppr": 35.3,
+      "turn_score_std": 24.84,
+      "non_co_visits": 862,
+      "180_count": 0,
+      "180_rate_pct": 0.0,
+      "starting_legs": 32,
+      "p_hold": 0.4688
+    },
+    {
+      "player_id": "690900",
+      "player_name": "Warriner",
+      "matches_played": 20,
+      "mean_ppr": 34.14,
+      "turn_score_std": 22.48,
+      "non_co_visits": 792,
+      "180_count": 0,
+      "180_rate_pct": 0.0,
+      "starting_legs": 26,
+      "p_hold": 0.3077
+    },
+    {
+      "player_id": "690891",
+      "player_name": "Ghilotti",
+      "matches_played": 20,
+      "mean_ppr": 35.21,
+      "turn_score_std": 25.02,
+      "non_co_visits": 751,
+      "180_count": 0,
+      "180_rate_pct": 0.0,
+      "starting_legs": 26,
+      "p_hold": 0.4231
+    }
+  ],
+  "oddsportal_summary": {
+    "total_rows": 2295,
+    "valid_odds_rows": 2295,
+    "unique_tournaments": 37,
+    "date_range": {
+      "min": "2021-12-15",
+      "max": "2026-01-03"
+    },
+    "overround": {
+      "mean_implied_prob_sum": 1.0307,
+      "mean_overround_pct": 3.07,
+      "median_overround_pct": 3.37,
+      "std_overround_pct": 2.25,
+      "min_overround_pct": -63.83,
+      "max_overround_pct": 8.18
+    },
+    "odds_distribution": {
+      "home_odds_mean": 1.92,
+      "home_odds_median": 1.63,
+      "away_odds_mean": 2.93,
+      "away_odds_median": 2.38
+    },
+    "top_10_tournaments_by_matches": [
+      {
+        "tournament_slug": "uk-open-2025",
+        "matches": 159,
+        "mean_overround_pct": 2.12
+      },
+      {
+        "tournament_slug": "uk-open-2024",
+        "matches": 108,
+        "mean_overround_pct": 2.8
+      },
+      {
+        "tournament_slug": "uk-open-2023",
+        "matches": 107,
+        "mean_overround_pct": 3.37
+      },
+      {
+        "tournament_slug": "uk-open-2022",
+        "matches": 103,
+        "mean_overround_pct": 2.73
+      },
+      {
+        "tournament_slug": "premier-league-2025",
+        "matches": 100,
+        "mean_overround_pct": 2.12
+      },
+      {
+        "tournament_slug": "pdc-world-championship-2022-2023",
+        "matches": 96,
+        "mean_overround_pct": 3.69
+      },
+      {
+        "tournament_slug": "pdc-world-championship-2023-2024",
+        "matches": 96,
+        "mean_overround_pct": 2.93
+      },
+      {
+        "tournament_slug": "pdc-world-championship-2024-2025",
+        "matches": 95,
+        "mean_overround_pct": 3.36
+      },
+      {
+        "tournament_slug": "pdc-world-championship-2021-2022",
+        "matches": 92,
+        "mean_overround_pct": 2.64
+      },
+      {
+        "tournament_slug": "pdc-world-championship-2025-2026",
+        "matches": 78,
+        "mean_overround_pct": 3.28
+      }
+    ]
+  },
+  "data_quality_notes": [
+    "MISS and BUST visits have turn_score=NULL and current_score=prev_score; mapped to 0 for the 0/BUST bucket in scoring_visit_distribution.",
+    "Trailing non-played rows (where opponent already checked out) have turn_score=NULL and current_score=NULL and are excluded.",
+    "wdflakeside26 has start_date=NULL in tournaments; year 2026 was inferred from competition_title.",
+    "Top 15 players are grouped by DartConnect competitor ID (home_id/away_id) rather than surname (home_name/away_name) to avoid collisions across players sharing surnames such as Smith or Taylor."
+  ]
+}

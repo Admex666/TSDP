@@ -1,0 +1,163 @@
+---
+title: "Mérkőzésen Belüli (Élő) Esélykövetés a Dartsban"
+subtitle: "Állás, 3-nyilas átlag (PPR) vagy a 4 fázis-index? — Körönkénti, legenkénti és fordítási elemzés"
+author: "TipForge Darts Analytics"
+date: "2026-12-10"
+lang: hu
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-title: "Tartalomjegyzék"
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    smooth-scroll: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{python}
+import json
+from pathlib import Path
+import pandas as pd
+import plotly.express as px
+from IPython.display import Markdown, display
+
+ROOT = Path("..").resolve()
+with (ROOT / "data" / "processed" / "inplay_tracking_summary.json").open("r", encoding="utf-8") as f:
+    ip = json.load(f)
+```
+
+::: {.callout-note appearance="simple"}
+## Vezetői Összefoglaló — Mit érdemes figyelni meccs közben?
+Ebben az elemzésben **`12 793` profi és amatőr meccs (`62 792` leg, `931 392` dobáskör)** alapján megvizsgáltuk, hogyan alakulnak az esélyek **mérkőzés közben** (élőben), és melyik mutatja pontosabban a várható győztest: a puszta **eredményjelző állása**, az **élő 3-nyilas átlag (`PPR`)**, vagy az **élő 4 fázis-index (`Tömegelés`, `Setup`, `Kiszálló`, `Befejezés`)**.
+
+**Fő megállapítások:**
+1. **Meccsen belül (`1–8. leg`):** az `Állás + Élő Fázis-indexek` **minden egyes leg után pontosabb**, mint az `Állás + Élő PPR` (profi PDC meccseken már az 1. leg után `0.7153` vs. `0.6969` találati erő).
+2. **„Balszerencsés tömegelő” hatás (`12 894` hátrányos állás):** ha egy játékos `1–2` leggel hátrányban van, de a `Tömegelés + Setup` játéka jobb az ellenféléhez képest, **`32.48%`-ban megfordítja a meccset** (profi PDC-n **`35.96%`**) — szemben a gyengébben tömegelők **`16.19%`**-ával! Ez **dupla akkora fordítási esélyt** jelent.
+:::
+
+---
+
+## Hogyan követjük a meccset élőben?
+
+Két időlépcsőn vizsgáltuk az élő esélyeket, úgy, hogy minden pillanatban kizárólag az addig lejátszott körökből (és a meccs előtti alapprofilból) dolgoztunk:
+
+```{mermaid}
+flowchart LR
+    P["Meccs előtti alapprofil\n(korábbi meccsek)"] --> U["Élő frissítés\n(eddigi mai körök)"]
+    A["Aktuális állás\n(maradék pont / leg-állás)"] --> M["Élő Győzelmi Esély"]
+    U --> M
+    M --> L["1. Szint: Leg-győzelem\n(1-5. körönként)"]
+    M --> G["2. Szint: Meccs-győzelem\n(1-8. legenként)"]
+```
+
+- **Csak az állás:** csak a maradék pontot / leg-előnyt és a kezdőelőnyt nézi.
+- **Állás + Élő `PPR`:** az élő 3-nyilas átlaggal kiegészítve (hasonlóan a legtöbb bukméker élő algoritmusához).
+- **Állás + Élő Fázis-indexek:** külön figyeli a `Tömegelést`, `Setupot`, `Kiszállót` és `Befejezést`, és a stabilabb fázisokat (`Tömegelés`, `Setup`) gyorsabban frissíti, mint a zajosabb duplázást (`Befejezés`).
+
+---
+
+## Legen belüli követés (`1–5. kör` között)
+
+Minden aktív legben az `1.`, `2.`, `3.`, `4.` és `5.` lejátszott kör után megmértük, milyen pontosan jósolják meg a modellek, ki nyeri meg **az adott leget**:
+
+```{python}
+leg_rows = []
+for t in ["1", "2", "3", "4", "5"]:
+    ov = ip["leg_tracking"]["overall"][t]
+    pd_ = ip["leg_tracking"]["pdc"][t]
+    leg_rows.append({
+        "Kör a legben": f"{t}. kör",
+        "Mintaszám": f"{ov['state_only']['n_samples']:,}".replace(",", " "),
+        "Csak állás (AUC)": ov["state_only"]["roc_auc"],
+        "Állás + Élő PPR (AUC)": ov["state_ppr"]["roc_auc"],
+        "Állás + Élő Fázis (AUC)": ov["state_phase"]["roc_auc"],
+        "PDC: Állás + PPR": pd_["state_ppr"]["roc_auc"],
+        "PDC: Állás + Fázis": pd_["state_phase"]["roc_auc"],
+    })
+display(Markdown(pd.DataFrame(leg_rows).to_markdown(index=False)))
+```
+
+![Élő leg-győzelmi előrejelzés pontossága az első 5 körben](../reports/figures/inplay_leg_turn_curve.png)
+
+**Értelmezés:** A leg elején (`1–2. kör`) a játékosok formája (`PPR` és fázis-indexek) adja a legtöbb többletet az álláshoz képest (`0.6856` → `0.7185`). A `4–5. körre` már annyira meghatározó a táblán maradt pontkülönbség (`pl. 40 vs. 180`), hogy maga az állás is `0.81` körüli pontosságot ad.
+
+---
+
+## Meccsen belüli követés (`1–8. leg` között)
+
+Legenként vizsgálva már jól elkülönül, hogy a **4 élő fázis-index** minden egyes legnél felülmúlja a sima `PPR`-t:
+
+```{python}
+m_rows = []
+for k in ["1", "2", "3", "4", "5", "6", "7", "8"]:
+    ov = ip["match_tracking"]["overall"][k]
+    pd_ = ip["match_tracking"]["pdc"][k]
+    m_rows.append({
+        "Lejátszott leg": f"{k}. leg",
+        "Csak állás (Össz.)": ov["state_only"]["roc_auc"],
+        "+Élő PPR (Össz.)": ov["state_ppr"]["roc_auc"],
+        "+Élő Fázis (Össz.)": ov["state_phase"]["roc_auc"],
+        "PDC: Csak állás": pd_["state_only"]["roc_auc"],
+        "PDC: +Élő PPR": pd_["state_ppr"]["roc_auc"],
+        "PDC: +Élő Fázis": pd_["state_phase"]["roc_auc"],
+    })
+display(Markdown(pd.DataFrame(m_rows).to_markdown(index=False)))
+```
+
+![Élő mérkőzés-győzelmi előrejelzés alakulása 1-8 leg után](../reports/figures/inplay_match_leg_curve.png)
+
+---
+
+## A „Balszerencsés tömegelő” jelenség (Fordítás-elemzés)
+
+Mi történik akkor, ha egy játékos **`3–6` lejátszott leg után `1` vagy `2` leggel hátrányban van**, de a `Tömegelés` és `Setup` játéka jobb az ellenfelénél (vagyis csak a dupláknál volt balszerencséje)?
+
+```{python}
+cb = ip["comeback_detector"]
+cb_rows = [
+    {
+        "Helyzet (3-6 leg után)": "Összes hátrányos helyzet (1-2 leg)",
+        "Minták száma": cb["rates_overall"]["n_total"],
+        "Fordítás jobb Tömegelés+Setuppal": f"{cb['rates_overall']['unlucky_scorer_win_rate']*100:.2f}%",
+        "Fordítás gyengébb játékkal": f"{cb['rates_overall']['weaker_play_win_rate']*100:.2f}%",
+        "Különbség": f"+{cb['rates_overall']['lift_percentage_points']:.2f} pp",
+    },
+    {
+        "Helyzet (3-6 leg után)": "Pontosan 1 leg hátrány",
+        "Minták száma": cb["rates_by_deficit"]["1"]["n_total"],
+        "Fordítás jobb Tömegelés+Setuppal": f"{cb['rates_by_deficit']['1']['unlucky_scorer_win_rate']*100:.2f}%",
+        "Fordítás gyengébb játékkal": f"{cb['rates_by_deficit']['1']['weaker_play_win_rate']*100:.2f}%",
+        "Különbség": f"+{cb['rates_by_deficit']['1']['lift_percentage_points']:.2f} pp",
+    },
+    {
+        "Helyzet (3-6 leg után)": "Pontosan 2 leg hátrány",
+        "Minták száma": cb["rates_by_deficit"]["2"]["n_total"],
+        "Fordítás jobb Tömegelés+Setuppal": f"{cb['rates_by_deficit']['2']['unlucky_scorer_win_rate']*100:.2f}%",
+        "Fordítás gyengébb játékkal": f"{cb['rates_by_deficit']['2']['weaker_play_win_rate']*100:.2f}%",
+        "Különbség": f"+{cb['rates_by_deficit']['2']['lift_percentage_points']:.2f} pp",
+    },
+    {
+        "Helyzet (3-6 leg után)": "Profi PDC (1-2 leg hátrány)",
+        "Minták száma": cb["rates_pdc"]["n_total"],
+        "Fordítás jobb Tömegelés+Setuppal": f"{cb['rates_pdc']['unlucky_scorer_win_rate']*100:.2f}%",
+        "Fordítás gyengébb játékkal": f"{cb['rates_pdc']['weaker_play_win_rate']*100:.2f}%",
+        "Különbség": f"+{cb['rates_pdc']['lift_percentage_points']:.2f} pp",
+    },
+]
+display(Markdown(pd.DataFrame(cb_rows).to_markdown(index=False)))
+```
+
+![Balszerencsés tömegelő: fordítási arányok és Comeback AUC](../reports/figures/inplay_comeback_detector.png)
+
+::: {.callout-tip}
+## Üzleti és Fogadási Következtetés
+1. **Meccsen belül a 4 fázis-index jobb, mint a sima 3-nyilas átlag (`PPR`):** minden legben pontosabban jelzi a meccs végkimenetelét (`+0.015–0.020` `AUC` előny a PDC meccsek elején).
+2. **A „balszerencsés tömegelő” valódi élő előny:** amikor valaki `1` leggel hátrányban van, de a `Tömegelés + Setup` indexe jobb, **`36.43%`-ban** megnyeri a meccset (a profi PDC-n `35.96%`-ban, szemben a gyengébb játékosok `22.20%`-ával). A fordítások előrejelzésében a fázis-indexek (`0.6792` / PDC `0.6454`) egyértelműen megverik a `PPR`-t (`0.6690` / PDC `0.6301`).
+3. **Következő lépés:** ha élő (in-play) szorzókat is gyűjtünk a meccs közben, pontosan ezeket a „balszerencsés tömegelő” helyzeteket érdemes megcélozni!
+:::

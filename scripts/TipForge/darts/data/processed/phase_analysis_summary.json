@@ -1,0 +1,282 @@
+{
+  "dataset": {
+    "matches": 12793,
+    "legs": 62792,
+    "turns_total": 977382,
+    "turns_played": 931392,
+    "phase_turn_counts": {
+      "tomegeles": 594191,
+      "setup": 152316,
+      "kiszallo": 83820,
+      "befejezes": 101065
+    }
+  },
+  "composite_outcome_weights": {
+    "tomegeles": 0.339,
+    "setup": 0.1412,
+    "kiszallo": 0.2221,
+    "befejezes": 0.2977
+  },
+  "clustering": {
+    "min_matches": 5,
+    "eligible_players": 1712,
+    "selected_k": 4,
+    "silhouette_scores": {
+      "k=4": 0.3377,
+      "k=5": 0.2995
+    },
+    "selected_silhouette": 0.3377,
+    "clusters": [
+      {
+        "cluster_id": 0,
+        "cluster_label": "All-rounder elit",
+        "players_count": 393,
+        "mean_ppr": 83.48,
+        "idx_tomegeles": 60.56,
+        "idx_setup": 60.46,
+        "idx_kiszallo": 58.87,
+        "idx_befejezes": 57.23,
+        "idx_osszesitett": 59.18
+      },
+      {
+        "cluster_id": 3,
+        "cluster_label": "Klinikai befejező",
+        "players_count": 656,
+        "mean_ppr": 65.67,
+        "idx_tomegeles": 50.44,
+        "idx_setup": 53.31,
+        "idx_kiszallo": 51.92,
+        "idx_befejezes": 51.89,
+        "idx_osszesitett": 51.61
+      },
+      {
+        "cluster_id": 1,
+        "cluster_label": "Tömegelő",
+        "players_count": 153,
+        "mean_ppr": 57.86,
+        "idx_tomegeles": 53.5,
+        "idx_setup": 35.37,
+        "idx_kiszallo": 38.7,
+        "idx_befejezes": 42.38,
+        "idx_osszesitett": 44.34
+      },
+      {
+        "cluster_id": 2,
+        "cluster_label": "Amatőr / fejlődő",
+        "players_count": 510,
+        "mean_ppr": 47.48,
+        "idx_tomegeles": 39.19,
+        "idx_setup": 45.14,
+        "idx_kiszallo": 46.36,
+        "idx_befejezes": 45.67,
+        "idx_osszesitett": 43.55
+      }
+    ]
+  },
+  "benchmarks": {
+    "leg_level": {
+      "PPR különbség": {
+        "n_samples": 62792,
+        "roc_auc": 0.8616,
+        "log_loss": 0.4499,
+        "standardized_betas": {
+          "ppr_diff": 2.7487
+        }
+      },
+      "Kezdőelőny (Starting adv.)": {
+        "n_samples": 62792,
+        "roc_auc": 0.5847,
+        "log_loss": 0.6769,
+        "standardized_betas": {
+          "starting_advantage": 0.3497
+        }
+      },
+      "Tömegelés index": {
+        "n_samples": 62792,
+        "roc_auc": 0.7881,
+        "log_loss": 0.5659,
+        "standardized_betas": {
+          "d_idx_tomegeles": 1.2873
+        }
+      },
+      "Setup index": {
+        "n_samples": 62792,
+        "roc_auc": 0.6743,
+        "log_loss": 0.6464,
+        "standardized_betas": {
+          "d_idx_setup": 0.6611
+        }
+      },
+      "Kiszálló index": {
+        "n_samples": 62792,
+        "roc_auc": 0.6441,
+        "log_loss": 0.5961,
+        "standardized_betas": {
+          "d_idx_kiszallo": 1.0615
+        }
+      },
+      "Befejezés index": {
+        "n_samples": 62792,
+        "roc_auc": 0.8417,
+        "log_loss": 0.4777,
+        "standardized_betas": {
+          "d_idx_befejezes": 1.9868
+        }
+      },
+      "4 Fázis együtt": {
+        "n_samples": 62792,
+        "roc_auc": 0.9667,
+        "log_loss": 0.2314,
+        "standardized_betas": {
+          "d_idx_tomegeles": 1.8281,
+          "d_idx_setup": 0.8618,
+          "d_idx_kiszallo": 1.5415,
+          "d_idx_befejezes": 2.3345
+        }
+      },
+      "Összesített + PPR + Kezdő": {
+        "n_samples": 62792,
+        "roc_auc": 0.9691,
+        "log_loss": 0.2283,
+        "standardized_betas": {
+          "d_idx_osszesitett": 3.4184,
+          "ppr_diff": 1.4724,
+          "starting_advantage": 1.0552
+        }
+      }
+    },
+    "match_level": {
+      "PPR különbség": {
+        "n_samples": 12063,
+        "roc_auc": 0.9374,
+        "log_loss": 0.3221,
+        "standardized_betas": {
+          "ppr_diff": 4.5426
+        }
+      },
+      "Tömegelés index": {
+        "n_samples": 12063,
+        "roc_auc": 0.8797,
+        "log_loss": 0.4339,
+        "standardized_betas": {
+          "d_idx_tomegeles": 2.3642
+        }
+      },
+      "Setup index": {
+        "n_samples": 12063,
+        "roc_auc": 0.7502,
+        "log_loss": 0.5895,
+        "standardized_betas": {
+          "d_idx_setup": 1.0848
+        }
+      },
+      "Kiszálló index": {
+        "n_samples": 12063,
+        "roc_auc": 0.7449,
+        "log_loss": 0.5877,
+        "standardized_betas": {
+          "d_idx_kiszallo": 1.079
+        }
+      },
+      "Befejezés index": {
+        "n_samples": 12063,
+        "roc_auc": 0.7987,
+        "log_loss": 0.5442,
+        "standardized_betas": {
+          "d_idx_befejezes": 1.3365
+        }
+      },
+      "4 Fázis együtt": {
+        "n_samples": 12063,
+        "roc_auc": 0.97,
+        "log_loss": 0.2226,
+        "standardized_betas": {
+          "d_idx_tomegeles": 2.9081,
+          "d_idx_setup": 0.9486,
+          "d_idx_kiszallo": 1.5407,
+          "d_idx_befejezes": 2.007
+        }
+      },
+      "Összesített + PPR": {
+        "n_samples": 12063,
+        "roc_auc": 0.972,
+        "log_loss": 0.2159,
+        "standardized_betas": {
+          "d_idx_osszesitett": 3.6957,
+          "ppr_diff": 2.0186
+        }
+      }
+    },
+    "standardized_betas_by_tier": {
+      "leg_all": {
+        "d_idx_tomegeles": 1.8281,
+        "d_idx_setup": 0.8618,
+        "d_idx_kiszallo": 1.5415,
+        "d_idx_befejezes": 2.3345
+      },
+      "leg_pdc": {
+        "d_idx_tomegeles": 2.3217,
+        "d_idx_setup": 1.6457,
+        "d_idx_kiszallo": 4.0743,
+        "d_idx_befejezes": 3.7857
+      },
+      "leg_wdf": {
+        "d_idx_tomegeles": 1.8071,
+        "d_idx_setup": 0.767,
+        "d_idx_kiszallo": 1.2447,
+        "d_idx_befejezes": 2.1923
+      },
+      "match_all": {
+        "d_idx_tomegeles": 2.9081,
+        "d_idx_setup": 0.9486,
+        "d_idx_kiszallo": 1.5407,
+        "d_idx_befejezes": 2.007
+      },
+      "match_pdc": {
+        "d_idx_tomegeles": 2.432,
+        "d_idx_setup": 1.0854,
+        "d_idx_kiszallo": 1.8593,
+        "d_idx_befejezes": 1.7009
+      },
+      "match_wdf": {
+        "d_idx_tomegeles": 2.9872,
+        "d_idx_setup": 0.9243,
+        "d_idx_kiszallo": 1.4799,
+        "d_idx_befejezes": 2.0482
+      }
+    },
+    "tier_sample_counts": {
+      "leg_pdc": 15615,
+      "leg_wdf": 47177,
+      "match_pdc": 1662,
+      "match_wdf": 10401
+    }
+  },
+  "temporal_stability_lag1": {
+    "ppr": {
+      "lag1_r": 0.8542,
+      "n_pairs": 16296
+    },
+    "idx_tomegeles": {
+      "lag1_r": 0.5675,
+      "n_pairs": 17414
+    },
+    "idx_setup": {
+      "lag1_r": 0.5799,
+      "n_pairs": 17414
+    },
+    "idx_kiszallo": {
+      "lag1_r": 0.43,
+      "n_pairs": 17414
+    },
+    "idx_befejezes": {
+      "lag1_r": 0.3075,
+      "n_pairs": 17414
+    },
+    "idx_osszesitett": {
+      "lag1_r": 0.7066,
+      "n_pairs": 17414
+    }
+  },
+  "runtime_seconds": 5.44
+}

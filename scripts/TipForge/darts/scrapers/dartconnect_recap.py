@@ -17,6 +17,7 @@ from typing import Any, Iterable
 
 import httpx
 from bs4 import BeautifulSoup
+from tqdm import tqdm
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -541,6 +542,43 @@ class RecapStorage:
         return counts
 
 
+def seed_from_db(
+    source_db_path: Path | str,
+    target_db_path: Path | str,
+) -> bool:
+    """Copy an existing SQLite database to target_db_path if target does not exist yet.
+
+    Uses SQLite's online backup API so WAL-mode databases are copied consistently,
+    preserving all existing tables (tournaments, matches, legs, turns, odds).
+
+    Returns:
+        True if target_db_path was seeded from source_db_path, False otherwise.
+    """
+    source = Path(source_db_path)
+    target = Path(target_db_path)
+
+    if target.exists():
+        logger.info("Target DB %s already exists; skipping seed.", target)
+        return False
+    if not source.exists():
+        logger.warning("Source DB %s does not exist; skipping seed.", source)
+        return False
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    src_conn = sqlite3.connect(source)
+    try:
+        dst_conn = sqlite3.connect(target)
+        try:
+            src_conn.backup(dst_conn)
+        finally:
+            dst_conn.close()
+    finally:
+        src_conn.close()
+
+    logger.info("Seeded %s from %s.", target, source)
+    return True
+
+
 class DartConnectRecapScraper:
     """Async scraper for recap.dartconnect.com/games/{mi} with concurrency & checkpoints."""
 
@@ -604,8 +642,10 @@ class DartConnectRecapScraper:
         match_items: Iterable[tuple[str, str | None]],
         storage: RecapStorage,
         skip_existing: bool = True,
+        batch_size: int = 25,
+        show_progress: bool = True,
     ) -> dict[str, Any]:
-        """Scrape recaps for (mi, tournament_id) pairs and persist into storage."""
+        """Scrape recaps for (mi, tournament_id) pairs in checkpointed batches."""
         already_fetched = storage.get_fetched_mis() if skip_existing else set()
         pending: list[tuple[str, str | None]] = []
         skipped = 0
@@ -625,32 +665,58 @@ class DartConnectRecapScraper:
         legs_parsed = 0
         turns_parsed = 0
         errors: list[dict[str, str]] = []
+        chunk_size = max(1, batch_size)
+        total_pending = len(pending)
 
-        async with httpx.AsyncClient(
-            headers=config.DEFAULT_HEADERS,
-            timeout=self.timeout,
-            follow_redirects=True,
-        ) as client:
-            tasks = [
-                self._fetch_and_store_one(
-                    client=client,
-                    semaphore=semaphore,
-                    mi=mi,
-                    tournament_id=tid,
-                )
-                for mi, tid in pending
-            ]
-            results = await asyncio.gather(*tasks, return_exceptions=True)
+        pbar = tqdm(
+            total=total_pending,
+            desc="DartConnect Recaps",
+            unit="match",
+            dynamic_ncols=True,
+            disable=not show_progress or total_pending == 0,
+        )
 
-        for (mi, _), res in zip(pending, results):
-            if isinstance(res, Exception):
-                errors.append({"mi": mi, "error": str(res)})
-                logger.warning("Failed recap %s: %s", mi, res)
-            else:
-                storage.save_recap(res)
-                fetched += 1
-                legs_parsed += len(res.legs)
-                turns_parsed += res.total_turns
+        try:
+            async with httpx.AsyncClient(
+                headers=config.DEFAULT_HEADERS,
+                timeout=self.timeout,
+                follow_redirects=True,
+            ) as client:
+                for start_idx in range(0, total_pending, chunk_size):
+                    chunk = pending[start_idx : start_idx + chunk_size]
+                    tasks = [
+                        self._fetch_and_store_one(
+                            client=client,
+                            semaphore=semaphore,
+                            mi=mi,
+                            tournament_id=tid,
+                        )
+                        for mi, tid in chunk
+                    ]
+                    results = await asyncio.gather(*tasks, return_exceptions=True)
+
+                    for (mi, _), res in zip(chunk, results):
+                        if isinstance(res, Exception):
+                            errors.append({"mi": mi, "error": str(res)})
+                            logger.warning("Failed recap %s: %s", mi, res)
+                        else:
+                            storage.save_recap(res)
+                            fetched += 1
+                            legs_parsed += len(res.legs)
+                            turns_parsed += res.total_turns
+
+                    pbar.update(len(chunk))
+                    pbar.set_postfix(ok=fetched, err=len(errors))
+                    logger.debug(
+                        "Checkpoint batch %d-%d/%d saved (fetched=%d, errors=%d)",
+                        start_idx + 1,
+                        min(start_idx + len(chunk), total_pending),
+                        total_pending,
+                        fetched,
+                        len(errors),
+                    )
+        finally:
+            pbar.close()
 
         return {
             "requested": len(seen_in_batch),
@@ -676,6 +742,28 @@ class DartConnectRecapScraper:
         )
 
 
+def _extract_tournament_meta(raw: Any) -> tuple[str | None, str | None]:
+    """Extract (title, start_date) from a DartConnect tournament matches payload if present."""
+    if not isinstance(raw, dict):
+        return None, None
+    payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else raw
+    event_obj = (
+        payload.get("event")
+        or payload.get("tournament")
+        or raw.get("event")
+        or raw.get("tournament")
+        or {}
+    )
+    if not isinstance(event_obj, dict):
+        event_obj = {}
+    title = event_obj.get("dctv_title") or event_obj.get("title") or payload.get("title")
+    start_date = event_obj.get("start_date") or payload.get("start_date")
+    return (
+        str(title) if title is not None else None,
+        str(start_date) if start_date is not None else None,
+    )
+
+
 async def _run_cli(args: argparse.Namespace) -> None:
     config.ensure_directories()
     match_pairs: list[tuple[str, str | None]] = [(mi, None) for mi in args.mi]
@@ -687,8 +775,12 @@ async def _run_cli(args: argparse.Namespace) -> None:
                     info = await disc.get_tournament_matches(tid)
                     completed = info["matches_completed"]
                     live = info["matches_live"]
+                    raw_title, raw_start_date = _extract_tournament_meta(info["raw"])
                     storage.save_tournament(
                         tournament_id=tid,
+                        category=args.category,
+                        title=args.title or raw_title,
+                        start_date=args.start_date or raw_start_date,
                         matches_completed_count=len(completed),
                         matches_live_count=len(live),
                         raw_payload=info["raw"],
@@ -704,6 +796,7 @@ async def _run_cli(args: argparse.Namespace) -> None:
             match_items=match_pairs,
             storage=storage,
             skip_existing=not args.no_skip,
+            batch_size=args.batch_size,
         )
         db_stats = storage.get_stats()
 
@@ -722,6 +815,24 @@ def main() -> None:
         help="Tournament IDs to discover and scrape (e.g. pdcuko25 wdflakeside26).",
     )
     parser.add_argument(
+        "--category",
+        type=str,
+        default=None,
+        help="Optional tournament category (e.g. pdc, wdf) to store with --tournament.",
+    )
+    parser.add_argument(
+        "--title",
+        type=str,
+        default=None,
+        help="Optional tournament title to store with --tournament.",
+    )
+    parser.add_argument(
+        "--start-date",
+        type=str,
+        default=None,
+        help="Optional tournament start date to store with --tournament.",
+    )
+    parser.add_argument(
         "--mi",
         nargs="*",
         default=[],
@@ -738,6 +849,12 @@ def main() -> None:
         type=int,
         default=config.MAX_CONCURRENCY,
         help="Concurrent HTTP requests (default: 6).",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=25,
+        help="Checkpoint batch size for saving recaps to SQLite (default: 25).",
     )
     parser.add_argument(
         "--db",

@@ -9,11 +9,14 @@ DATA_DIR: Path = PROJECT_ROOT / "data"
 RAW_DATA_DIR: Path = DATA_DIR / "raw"
 PROCESSED_DATA_DIR: Path = DATA_DIR / "processed"
 DEFAULT_DB_PATH: Path = RAW_DATA_DIR / "dartconnect_test.db"
+FULL_DB_PATH: Path = RAW_DATA_DIR / "dartconnect_full.db"
 
 DARTCONNECT_CATEGORIES: tuple[str, ...] = ("pdc", "wdf", "wsdt", "dartconnect")
+FULL_COLLECTION_YEARS: list[int] = [2022, 2023, 2024, 2025]
 
 TV_BASE_URL: str = "https://tv.dartconnect.com"
 RECAP_BASE_URL: str = "https://recap.dartconnect.com"
+ODDSPORTAL_BASE_URL: str = "https://www.oddsportal.com"
 
 # Rate-limiting and HTTP client settings (safe concurrency behind Cloudflare)
 MAX_CONCURRENCY: int = 6

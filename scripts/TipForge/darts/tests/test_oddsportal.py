@@ -7,6 +7,7 @@ from pathlib import Path
 
 from scrapers.oddsportal_darts import (
     extract_tournament_slug,
+    get_scraped_slugs,
     match_odds_to_dartconnect,
     names_match,
     normalize_dartconnect_name,
@@ -180,3 +181,66 @@ def test_save_and_match_odds_to_dartconnect(tmp_path: Path) -> None:
     assert m2["swapped"] is True
     assert m2["home_odds"] == 5.00
     assert m2["away_odds"] == 1.19
+
+
+def test_oddsportal_logical_dedup_and_get_scraped_slugs(tmp_path: Path) -> None:
+    db_path = tmp_path / "dedup.db"
+    assert get_scraped_slugs(db_path) == set()
+
+    batch1 = [
+        {
+            "tournament_slug": "uk-open-2025",
+            "match_date": "2025-03-02",
+            "stage": "Final",
+            "home_player": "Littler L.",
+            "away_player": "Wade J.",
+            "home_score": 11,
+            "away_score": 2,
+            "home_odds": None,
+            "away_odds": None,
+            "match_url": "https://www.oddsportal.com/darts/h2h/100",
+            "scraped_at": "2026-12-06T00:00:00+00:00",
+        },
+        # Logical duplicate in same batch with different URL & valid odds
+        {
+            "tournament_slug": "uk-open-2025",
+            "match_date": "2025-03-02",
+            "stage": "Final",
+            "home_player": "Littler L.",
+            "away_player": "Wade J.",
+            "home_score": 11,
+            "away_score": 2,
+            "home_odds": 1.18,
+            "away_odds": 5.00,
+            "match_url": "https://www.oddsportal.com/darts/h2h/100-alt",
+            "scraped_at": "2026-12-06T00:01:00+00:00",
+        },
+    ]
+    saved1 = save_odds_to_db(db_path, batch1)
+    assert saved1 == 1
+    assert get_scraped_slugs(db_path) == {"uk-open-2025"}
+
+    # Second save with yet another URL for the same logical match replaces cleanly
+    batch2 = [
+        {
+            "tournament_slug": "uk-open-2025",
+            "match_date": "2025-03-02",
+            "stage": "Final",
+            "home_player": "Littler L.",
+            "away_player": "Wade J.",
+            "home_score": 11,
+            "away_score": 2,
+            "home_odds": 1.20,
+            "away_odds": 4.80,
+            "match_url": "https://www.oddsportal.com/darts/h2h/100-v3",
+            "scraped_at": "2026-12-06T00:02:00+00:00",
+        },
+    ]
+    save_odds_to_db(db_path, batch2)
+
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT match_url, home_odds, away_odds FROM odds WHERE tournament_slug = 'uk-open-2025'"
+        ).fetchall()
+    assert len(rows) == 1
+    assert rows[0] == ("https://www.oddsportal.com/darts/h2h/100-v3", 1.20, 4.80)

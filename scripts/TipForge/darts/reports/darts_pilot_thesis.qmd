@@ -108,7 +108,7 @@ Mielőtt bármilyen predikciós modellt írnánk, meg kell értenünk magát a j
 
 ### Pontszerzési eloszlás (Amikor még messze a kiszálló)
 
-Megvizsgáltunk **`{python} f"{eda['scoring_visit_distribution']['total_non_checkout_visits']:,}".replace(",", " ")`** nem-kiszálló kört. A játékosok átlagos körpontszáma a pontszerző fázisban (`>170` maradék) **`{python} eda['scoring_visit_distribution']['scoring_phase_gt170_mean']`** (`± {python} eda['scoring_visit_distribution']['scoring_phase_gt170_std']` szórás).
+Megvizsgáltunk **`{python} f"{eda['scoring_visit_distribution']['total_non_checkout_visits']:,}".replace(",", " ")`** nem-kiszálló kört. A játékosok átlagos körpontszáma a pontszerző fázisban (`>170` maradék) **`{python} eda['scoring_visit_distribution']['scoring_phase_gt170_mean']`** (± `{python} eda['scoring_visit_distribution']['scoring_phase_gt170_std']` szórás).
 
 ```{python}
 buckets = eda["scoring_visit_distribution"]["buckets"]

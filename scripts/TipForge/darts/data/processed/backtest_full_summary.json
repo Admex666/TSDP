@@ -1,0 +1,494 @@
+{
+  "n_odds_total": 2295,
+  "n_invalid_score_or_date": 91,
+  "n_player_unmatched": 144,
+  "n_zero_prior_excluded": 897,
+  "n_matched_to_profiles": 1163,
+  "n_warm_matches": 351,
+  "n_cold_matches": 812,
+  "n_walkforward_oos": 1013,
+  "min_train_size": 150,
+  "step_size": 50,
+  "logloss_market": 0.6204334554280031,
+  "logloss_raw_sim": 0.7726692724147296,
+  "logloss_calibrated_oos": 0.627011677715285,
+  "logloss_sim_only_calibrated_oos": 0.6793683267018844,
+  "brier_market": 0.21697482148319605,
+  "brier_raw_sim": 0.2685596936235192,
+  "brier_calibrated_oos": 0.2197458769920982,
+  "corr_sim_mkt": 0.40381255485647877,
+  "warm_vs_cold_oos": {
+    "warm_ge10": {
+      "n": 337,
+      "logloss_market": 0.584131273768094,
+      "logloss_raw_sim": 0.7185818343548844,
+      "logloss_calibrated_oos": 0.5886945142366272,
+      "brier_market": 0.20134271310422872,
+      "brier_raw_sim": 0.24360218272440656,
+      "brier_calibrated_oos": 0.2036278437480388,
+      "corr_sim_mkt": 0.5038673881141844
+    },
+    "cold_lt10": {
+      "n": 676,
+      "logloss_market": 0.6385308448057979,
+      "logloss_raw_sim": 0.799632980441605,
+      "logloss_calibrated_oos": 0.6461135772601188,
+      "brier_market": 0.2247677512520008,
+      "brier_raw_sim": 0.2810015296782545,
+      "brier_calibrated_oos": 0.22778105036968402,
+      "corr_sim_mkt": 0.3420612823726804
+    }
+  },
+  "by_tournament_group_oos": {
+    "UK Open": {
+      "n": 185,
+      "logloss_market": 0.6173238664860234,
+      "logloss_raw_sim": 0.748393378045687,
+      "logloss_calibrated_oos": 0.6183385956676902,
+      "brier_market": 0.21458445322922137,
+      "brier_raw_sim": 0.26510007204391894,
+      "brier_calibrated_oos": 0.2150087323678088,
+      "corr_sim_mkt": 0.2848891388303027,
+      "edge_0.02": {
+        "edge_threshold": 0.02,
+        "n_bets": 52,
+        "wins": 34,
+        "win_rate": 0.6538461538461539,
+        "total_staked": 52.0,
+        "total_profit": 1.0099999999999998,
+        "roi_pct": 1.9423076923076918,
+        "z_score": 0.17815517312867388,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 1.780126369290743,
+        "kelly_total_profit": 0.030022949080395853,
+        "kelly_roi_pct": 1.6865627967950343
+      },
+      "edge_0.05": {
+        "edge_threshold": 0.05,
+        "n_bets": 11,
+        "wins": 8,
+        "win_rate": 0.7272727272727273,
+        "total_staked": 11.0,
+        "total_profit": 0.10999999999999988,
+        "roi_pct": 0.9999999999999989,
+        "z_score": 0.04949133977324318,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 0.6393221223171611,
+        "kelly_total_profit": 0.05067124465886074,
+        "kelly_roi_pct": 7.92577683300051
+      }
+    },
+    "PDC TV Majors": {
+      "n": 774,
+      "logloss_market": 0.6255726931250878,
+      "logloss_raw_sim": 0.7869936441344918,
+      "logloss_calibrated_oos": 0.633948950436141,
+      "brier_market": 0.21960053010679192,
+      "brier_raw_sim": 0.27224875716650515,
+      "brier_calibrated_oos": 0.2231090274631099,
+      "corr_sim_mkt": 0.4280453726320114,
+      "edge_0.02": {
+        "edge_threshold": 0.02,
+        "n_bets": 165,
+        "wins": 86,
+        "win_rate": 0.5212121212121212,
+        "total_staked": 165.0,
+        "total_profit": -32.2,
+        "roi_pct": -19.51515151515152,
+        "z_score": -3.1127460427028133,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 6.704023532390536,
+        "kelly_total_profit": -0.9211891874532311,
+        "kelly_roi_pct": -13.740840601207605
+      },
+      "edge_0.05": {
+        "edge_threshold": 0.05,
+        "n_bets": 66,
+        "wins": 38,
+        "win_rate": 0.5757575757575758,
+        "total_staked": 66.0,
+        "total_profit": -9.319999999999999,
+        "roi_pct": -14.12121212121212,
+        "z_score": -1.4684906355753824,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 3.9967652738079447,
+        "kelly_total_profit": -0.39203225837553946,
+        "kelly_roi_pct": -9.808738605307889
+      }
+    },
+    "WDF": {
+      "n": 54,
+      "logloss_market": 0.5574242698117563,
+      "logloss_raw_sim": 0.6505206936587449,
+      "logloss_calibrated_oos": 0.5572907720275532,
+      "brier_market": 0.18752888911879018,
+      "brier_raw_sim": 0.2275355234375,
+      "brier_calibrated_oos": 0.18776982682414425,
+      "corr_sim_mkt": 0.398465747476667,
+      "edge_0.02": {
+        "edge_threshold": 0.02,
+        "n_bets": 3,
+        "wins": 2,
+        "win_rate": 0.6666666666666666,
+        "total_staked": 3.0,
+        "total_profit": -0.16000000000000014,
+        "roi_pct": -5.333333333333338,
+        "z_score": -0.10738496883424398,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 0.057036592374526074,
+        "kelly_total_profit": 0.006924158834643843,
+        "kelly_roi_pct": 12.139853638479883
+      },
+      "edge_0.05": {
+        "edge_threshold": 0.05,
+        "n_bets": 0,
+        "wins": 0,
+        "win_rate": 0.0,
+        "total_staked": 0.0,
+        "total_profit": 0.0,
+        "roi_pct": 0.0,
+        "z_score": 0.0,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 0.0,
+        "kelly_total_profit": 0.0,
+        "kelly_roi_pct": 0.0
+      }
+    }
+  },
+  "economic_backtest": {
+    "overall": {
+      "edge_0.02": {
+        "edge_threshold": 0.02,
+        "n_bets": 220,
+        "wins": 122,
+        "win_rate": 0.5545454545454546,
+        "total_staked": 220.0,
+        "total_profit": -31.349999999999998,
+        "roi_pct": -14.25,
+        "z_score": -2.636689053453881,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 8.541186494055806,
+        "kelly_total_profit": -0.8842420795381913,
+        "kelly_roi_pct": -10.352684374162477
+      },
+      "edge_0.05": {
+        "edge_threshold": 0.05,
+        "n_bets": 77,
+        "wins": 46,
+        "win_rate": 0.5974025974025974,
+        "total_staked": 77.0,
+        "total_profit": -9.209999999999997,
+        "roi_pct": -11.961038961038959,
+        "z_score": -1.369601904343788,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 4.636087396125107,
+        "kelly_total_profit": -0.3413610137166788,
+        "kelly_roi_pct": -7.363127235306051
+      }
+    },
+    "warm_ge10": {
+      "edge_0.02": {
+        "edge_threshold": 0.02,
+        "n_bets": 31,
+        "wins": 11,
+        "win_rate": 0.3548387096774194,
+        "total_staked": 31.0,
+        "total_profit": -11.540000000000001,
+        "roi_pct": -37.225806451612904,
+        "z_score": -2.173493125383024,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 1.0371440265665086,
+        "kelly_total_profit": -0.44431239876232254,
+        "kelly_roi_pct": -42.839990144206865
+      },
+      "edge_0.05": {
+        "edge_threshold": 0.05,
+        "n_bets": 10,
+        "wins": 3,
+        "win_rate": 0.3,
+        "total_staked": 10.0,
+        "total_profit": -5.38,
+        "roi_pct": -53.8,
+        "z_score": -1.7824735215717178,
+        "kelly_fraction": 0.25,
+        "kelly_total_staked": 0.5671066471005969,
+        "kelly_total_profit": -0.30336395106867947,
+        "kelly_roi_pct": -53.49328078231234
+      }
+    }
+  },
+  "calibration_bins": {
+    "raw_sim": [
+      {
+        "bin_lower": 0.0,
+        "bin_upper": 0.125,
+        "count": 81,
+        "mean_pred": 0.07933487654320988,
+        "actual_win_rate": 0.37037037037037035
+      },
+      {
+        "bin_lower": 0.125,
+        "bin_upper": 0.25,
+        "count": 105,
+        "mean_pred": 0.19065714285714289,
+        "actual_win_rate": 0.47619047619047616
+      },
+      {
+        "bin_lower": 0.25,
+        "bin_upper": 0.375,
+        "count": 123,
+        "mean_pred": 0.3173465447154471,
+        "actual_win_rate": 0.4715447154471545
+      },
+      {
+        "bin_lower": 0.375,
+        "bin_upper": 0.5,
+        "count": 149,
+        "mean_pred": 0.44057046979865777,
+        "actual_win_rate": 0.5302013422818792
+      },
+      {
+        "bin_lower": 0.5,
+        "bin_upper": 0.625,
+        "count": 153,
+        "mean_pred": 0.5607401960784314,
+        "actual_win_rate": 0.5490196078431373
+      },
+      {
+        "bin_lower": 0.625,
+        "bin_upper": 0.75,
+        "count": 149,
+        "mean_pred": 0.686821308724832,
+        "actual_win_rate": 0.5637583892617449
+      },
+      {
+        "bin_lower": 0.75,
+        "bin_upper": 0.875,
+        "count": 149,
+        "mean_pred": 0.8079974832214765,
+        "actual_win_rate": 0.6375838926174496
+      },
+      {
+        "bin_lower": 0.875,
+        "bin_upper": 1.0,
+        "count": 104,
+        "mean_pred": 0.9312728365384615,
+        "actual_win_rate": 0.7403846153846154
+      }
+    ],
+    "calibrated_oos": [
+      {
+        "bin_lower": 0.0,
+        "bin_upper": 0.125,
+        "count": 9,
+        "mean_pred": 0.0969387704188035,
+        "actual_win_rate": 0.1111111111111111
+      },
+      {
+        "bin_lower": 0.125,
+        "bin_upper": 0.25,
+        "count": 52,
+        "mean_pred": 0.19426759785380152,
+        "actual_win_rate": 0.28846153846153844
+      },
+      {
+        "bin_lower": 0.25,
+        "bin_upper": 0.375,
+        "count": 115,
+        "mean_pred": 0.3179295740090271,
+        "actual_win_rate": 0.3391304347826087
+      },
+      {
+        "bin_lower": 0.375,
+        "bin_upper": 0.5,
+        "count": 162,
+        "mean_pred": 0.4381024353541485,
+        "actual_win_rate": 0.42592592592592593
+      },
+      {
+        "bin_lower": 0.5,
+        "bin_upper": 0.625,
+        "count": 234,
+        "mean_pred": 0.5664102694859287,
+        "actual_win_rate": 0.49572649572649574
+      },
+      {
+        "bin_lower": 0.625,
+        "bin_upper": 0.75,
+        "count": 234,
+        "mean_pred": 0.6849893163328689,
+        "actual_win_rate": 0.6282051282051282
+      },
+      {
+        "bin_lower": 0.75,
+        "bin_upper": 0.875,
+        "count": 155,
+        "mean_pred": 0.799195419636132,
+        "actual_win_rate": 0.7870967741935484
+      },
+      {
+        "bin_lower": 0.875,
+        "bin_upper": 1.0,
+        "count": 52,
+        "mean_pred": 0.9144844434560463,
+        "actual_win_rate": 0.9230769230769231
+      }
+    ],
+    "market": [
+      {
+        "bin_lower": 0.0,
+        "bin_upper": 0.125,
+        "count": 3,
+        "mean_pred": 0.1173650244293984,
+        "actual_win_rate": 0.0
+      },
+      {
+        "bin_lower": 0.125,
+        "bin_upper": 0.25,
+        "count": 44,
+        "mean_pred": 0.20037223320622538,
+        "actual_win_rate": 0.18181818181818182
+      },
+      {
+        "bin_lower": 0.25,
+        "bin_upper": 0.375,
+        "count": 113,
+        "mean_pred": 0.321882569368506,
+        "actual_win_rate": 0.37168141592920356
+      },
+      {
+        "bin_lower": 0.375,
+        "bin_upper": 0.5,
+        "count": 180,
+        "mean_pred": 0.44086952095172643,
+        "actual_win_rate": 0.4166666666666667
+      },
+      {
+        "bin_lower": 0.5,
+        "bin_upper": 0.625,
+        "count": 257,
+        "mean_pred": 0.5676157633871356,
+        "actual_win_rate": 0.5097276264591439
+      },
+      {
+        "bin_lower": 0.625,
+        "bin_upper": 0.75,
+        "count": 253,
+        "mean_pred": 0.682239391355708,
+        "actual_win_rate": 0.6363636363636364
+      },
+      {
+        "bin_lower": 0.75,
+        "bin_upper": 0.875,
+        "count": 130,
+        "mean_pred": 0.8026981088404247,
+        "actual_win_rate": 0.8307692307692308
+      },
+      {
+        "bin_lower": 0.875,
+        "bin_upper": 1.0,
+        "count": 33,
+        "mean_pred": 0.9089351000965992,
+        "actual_win_rate": 0.9696969696969697
+      }
+    ]
+  },
+  "top5_discrepancies": [
+    {
+      "mi": "op_27",
+      "tournament_slug": "uk-open-2025",
+      "match_date": "2025-03-01",
+      "home_player": "Lauby D. Jr.",
+      "away_player": "Joyce R.",
+      "home_score": 3,
+      "away_score": 10,
+      "home_win": 0,
+      "home_odds": 4.33,
+      "away_odds": 1.26,
+      "p_mkt_home": 0.22540250447227192,
+      "p_sim_home": 0.98925,
+      "p_cal_home": 0.21765569383558483,
+      "abs_diff": 0.763847495527728,
+      "min_prior_matches": 23,
+      "is_warm": true
+    },
+    {
+      "mi": "op_671",
+      "tournament_slug": "pdc-world-championship-2023-2024",
+      "match_date": "2023-12-28",
+      "home_player": "Humphries L.",
+      "away_player": "Pietreczko R.",
+      "home_score": 4,
+      "away_score": 3,
+      "home_win": 1,
+      "home_odds": 1.15,
+      "away_odds": 5.5,
+      "p_mkt_home": 0.8270676691729323,
+      "p_sim_home": 0.112875,
+      "p_cal_home": 0.9381889861241668,
+      "abs_diff": 0.7141926691729323,
+      "min_prior_matches": 2,
+      "is_warm": false
+    },
+    {
+      "mi": "op_439",
+      "tournament_slug": "pdc-world-championship-2024-2025",
+      "match_date": "2024-12-18",
+      "home_player": "Aspinall N.",
+      "away_player": "Gates L.",
+      "home_score": 3,
+      "away_score": 1,
+      "home_win": 1,
+      "home_odds": 1.2,
+      "away_odds": 5.0,
+      "p_mkt_home": 0.8064516129032258,
+      "p_sim_home": 0.111,
+      "p_cal_home": 0.8151402650782762,
+      "abs_diff": 0.6954516129032258,
+      "min_prior_matches": 2,
+      "is_warm": false
+    },
+    {
+      "mi": "op_1538",
+      "tournament_slug": "grand-slam-2024",
+      "match_date": "2024-11-10",
+      "home_player": "Joyce R.",
+      "away_player": "van Leuven N.",
+      "home_score": 5,
+      "away_score": 3,
+      "home_win": 1,
+      "home_odds": 1.18,
+      "away_odds": 5.0,
+      "p_mkt_home": 0.8090614886731391,
+      "p_sim_home": 0.114375,
+      "p_cal_home": 0.8428980328695528,
+      "abs_diff": 0.6946864886731391,
+      "min_prior_matches": 22,
+      "is_warm": true
+    },
+    {
+      "mi": "op_452",
+      "tournament_slug": "pdc-world-championship-2024-2025",
+      "match_date": "2024-12-16",
+      "home_player": "Menzies C.",
+      "away_player": "Gates L.",
+      "home_score": 1,
+      "away_score": 3,
+      "home_win": 0,
+      "home_odds": 1.22,
+      "away_odds": 4.5,
+      "p_mkt_home": 0.7867132867132867,
+      "p_sim_home": 0.097375,
+      "p_cal_home": 0.7944173089241675,
+      "abs_diff": 0.6893382867132867,
+      "min_prior_matches": 5,
+      "is_warm": false
+    }
+  ],
+  "n_walkforward_folds": 21,
+  "figures": [
+    "E:\\Data\\TSDP\\scripts\\TipForge\\darts\\reports\\figures\\full_backtest_calibration_and_probs.png",
+    "E:\\Data\\TSDP\\scripts\\TipForge\\darts\\reports\\figures\\full_backtest_cumulative_roi.png"
+  ],
+  "elapsed_seconds": 28.39
+}

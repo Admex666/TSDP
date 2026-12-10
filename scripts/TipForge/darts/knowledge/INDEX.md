@@ -15,6 +15,7 @@ Canonical truth, runtime configuration, data sources, endpoints, ports, schemas.
 Numbered Architectural Decision Records (ADRs).
 - `001_data_and_modeling_architecture.md` — Visit-by-visit data bridging & 3-level probabilistic modeling pipeline.
 - `002_analysis_and_modeling_blueprint.md` — 5-phase EDA, pre-match feature engineering, simulation & walk-forward evaluation blueprint (with Mermaid diagrams).
+- `003_phase_indices_and_inplay_modeling.md` — 4-phase indices (`Széles kiszálló`), tier-separated EMA priors, PCA & within-match Bayesian tracking.
 
 ### 3. Inviolable Rules (`knowledge/rules/`)
 Non-negotiable engineering principles, safety constraints, and QA quality gates.
@@ -22,6 +23,8 @@ Non-negotiable engineering principles, safety constraints, and QA quality gates.
 
 ### 4. Operational Learnings (`knowledge/learnings/`)
 Reusable operational insights, debugging solutions, and edge-case recoveries.
+- `001_scraper_dom_and_endpoint_findings.md` — OddsPortal Next.js DOM, DartConnect endpoints & name matching.
+- `002_full_dataset_and_modeling_findings.md` — Playwright/asyncio separation, 10+ match cold-start effect, WDF vs PDC prior split, phase stability & in-play comeback lift.
 
 ### 5. Context Layer (`context/`)
 High-level overview and terminology.

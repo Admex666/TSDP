@@ -1,0 +1,317 @@
+---
+title: "Valószínűségi Darts-Modellezés: Teljes Adatbázis & TV Major Híd-Validáció"
+subtitle: "12 793 meccs, 977 382 kör és 37 OddsPortal torna elemzése — Reflexió a Mini Pilotra (2. Szakdolgozat)"
+author: "TipForge Darts Analytics"
+date: "2026-12-10"
+lang: hu
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-title: "Tartalomjegyzék"
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    smooth-scroll: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{python}
+import json
+from pathlib import Path
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+from IPython.display import Markdown, display
+
+ROOT = Path("..").resolve()
+with (ROOT / "data" / "processed" / "eda_summary.json").open("r", encoding="utf-8") as f:
+    eda_pilot = json.load(f)
+with (ROOT / "data" / "processed" / "eda_full_summary.json").open("r", encoding="utf-8") as f:
+    eda_full = json.load(f)
+with (ROOT / "data" / "processed" / "backtest_summary.json").open("r", encoding="utf-8") as f:
+    bt_pilot = json.load(f)
+with (ROOT / "data" / "processed" / "backtest_full_summary.json").open("r", encoding="utf-8") as f:
+    bt_full = json.load(f)
+with (ROOT / "data" / "processed" / "phase_models_summary.json").open("r", encoding="utf-8") as f:
+    pm = json.load(f)
+```
+
+::: {.callout-note appearance="simple"}
+## Vezetői Összefoglaló — Mit léptünk előre az 1. riporthoz képest?
+Az első (**Mini Pilot**) dolgozatban `1 416` meccsen és `149` tesztmeccsen igazoltuk, hogy a pipeline működik, de **„hidegindítási”** problémába ütköztünk: a legtöbb játékosnak alig volt korábbi meccse a célmeccs előtt, ezért a modell `50%` közelébe húzta az esélyeket.
+
+Ebben a második dolgozatban közel **9-szer nagyobb körönkénti adatbázison** (`12 793` meccs, **`977 382` dobáskör**) és **mind a 37 OddsPortal tornán** (`2 295` záró szorzó) teszteltük a modellt **`1 013`** éles, a jövőre vonatkozóan vakon mért meccsen. A legfontosabb eredmény: **a jól ismert játékosoknál (legalább 10 korábbi meccsel) a szimulátor és a bukmékerek közötti összhang (korreláció) `0.342`-ről `0.504`-re ugrott**, a kalibrált modell becslési hibája (`0.5887`) pedig már hajszálnyira van a piac záró szorzóitól (`0.5841`)!
+:::
+
+---
+
+## Reflexió az 1. Riportra — Miért volt szükség a bővítésre?
+
+Az előző riportban azt láttuk, hogy bár a rendszer technikailag hibátlan volt, a kalibrált modell alulmaradt a UK Open záró oddsaival szemben (`LogLoss`: `0.6291` vs. piac `0.6002`). Ennek két egyszerű oka volt:
+
+1. **Túl kevés múltbeli adat meccsenként:** A 2024-es UK Open *megelőzte* a 2025-ös floor tornákat, így a játékosok többsége „üres lappal” indult.
+2. **Kis tesztminta (`n = 149`):** Másfél száz meccs kevés ahhoz, hogy szétválasszuk a véletlen ingadozást a valódi mintázatoktól.
+
+### Mini Pilot vs. Teljes Adatbázis számokban
+
+```{python}
+comp_df = pd.DataFrame([
+    {
+        "Mutató": "DartConnect tornák (letöltött meccsel / összes)",
+        "1. Riport (Mini Pilot)": f"{eda_pilot['dataset_counts']['total']['tournaments']}",
+        "2. Riport (Teljes)": f"{eda_full['dataset_counts']['total']['tournaments']}",
+    },
+    {
+        "Mutató": "Elemzett meccsek",
+        "1. Riport (Mini Pilot)": f"{eda_pilot['dataset_counts']['total']['matches']:,}".replace(",", " "),
+        "2. Riport (Teljes)": f"{eda_full['dataset_counts']['total']['matches']:,}".replace(",", " "),
+    },
+    {
+        "Mutató": "Elemzett legek",
+        "1. Riport (Mini Pilot)": f"{eda_pilot['dataset_counts']['total']['legs']:,}".replace(",", " "),
+        "2. Riport (Teljes)": f"{eda_full['dataset_counts']['total']['legs']:,}".replace(",", " "),
+    },
+    {
+        "Mutató": "Elemzett 3-nyilas körök",
+        "1. Riport (Mini Pilot)": f"{eda_pilot['dataset_counts']['total']['turns']:,}".replace(",", " "),
+        "2. Riport (Teljes)": f"{eda_full['dataset_counts']['total']['turns']:,}".replace(",", " "),
+    },
+    {
+        "Mutató": "OddsPortal tornák / meccsek",
+        "1. Riport (Mini Pilot)": "3 / 362",
+        "2. Riport (Teljes)": f"{eda_full['dataset_counts']['total']['odds_tournaments']} / {eda_full['dataset_counts']['total']['odds']:,}".replace(",", " "),
+    },
+    {
+        "Mutató": "Éles tesztmeccsek (időrendi Walk-Forward)",
+        "1. Riport (Mini Pilot)": f"{bt_pilot['n_walkforward_oos']}",
+        "2. Riport (Teljes)": f"{bt_full['n_walkforward_oos']:,}".replace(",", " "),
+    },
+])
+display(Markdown(comp_df.to_markdown(index=False)))
+```
+
+---
+
+## A Teljes Adatbázis Anatómiája (1. Fázis EDA)
+
+Amikor a 12 793 meccset szétbontjuk versenytípusonként, egy **nagyon fontos tanulság** ugrik ki, ami közvetlenül befolyásolja a modellt is:
+
+```{python}
+by_stage = eda_full["dataset_counts"]["by_stage"]
+p_hold_stage = eda_full["p_hold"]["by_stage"]
+darts_stage = eda_full["winning_darts_distribution"]["by_stage"]
+
+stage_rows = []
+labels_hu = {
+    "Floor": "PDC Floor (Players Championship)",
+    "TV": "PDC TV Színpad (UK Open)",
+    "Challenge_Other_PDC": "PDC Challenge Tour / Egyéb",
+    "WDF_Lakeside": "WDF Lakeside (Világbajnokság)",
+    "WDF_Other": "WDF Egyéb (regionális / amatőr)",
+}
+for key, label in labels_hu.items():
+    st = by_stage[key]
+    ph = p_hold_stage[key]["p_hold"]
+    dm = darts_stage[key]["mean"]
+    stage_rows.append({
+        "Szint / Kategória": label,
+        "Meccsek": f"{st['matches']:,}".replace(",", " "),
+        "Legek": f"{st['legs']:,}".replace(",", " "),
+        "Kezdési előny (p_hold)": f"{ph*100:.2f}%",
+        "Átlagos nyílszám / leg": f"{dm:.2f}",
+    })
+
+display(Markdown(pd.DataFrame(stage_rows).to_markdown(index=False)))
+```
+
+::: {.callout-warning}
+## Az „amatőr vs. profi” keveredés csapdája
+A nagy adatbázis **`10 972`** meccse (`85.8%`) regionális/amatőr **WDF** versenyekről származik (`2023`), ahol átlagosan **`24.98`** nyílra van szükség egy leghez, és a körök **`9.54%`**-a `0/BUST`. Ezzel szemben a profi PDC `Floor` és `TV` meccseken **`15.6–15.7`** nyíl az átlag és **`62.6–62.8%`** a `p_hold`!
+
+Ha egy modell „összemossa” az amatőrök és a világklasszisok mezőnyátlagát (global prior), az lefelé húzhatja a profik becsült erejét, amikor kevés saját meccsük van.
+:::
+
+### Interaktív összehasonlítás: Mini Pilot (Profi fókusz) vs. Teljes Adatbázis
+
+```{python}
+buckets_p = eda_pilot["scoring_visit_distribution"]["buckets"]
+buckets_f = eda_full["scoring_visit_distribution"]["buckets"]
+order = ["0/BUST", "1-59", "60-99", "100-139", "140-179", "180"]
+plot_df = pd.DataFrame(
+    [{"Kategória": k, "Arány (%)": buckets_p[k]["pct"], "Adathalmaz": "Mini Pilot (94% PDC profi)"} for k in order]
+    + [{"Kategória": k, "Arány (%)": buckets_f[k]["pct"], "Adathalmaz": "Teljes DB (86% WDF egyéb + PDC)"} for k in order]
+)
+fig = px.bar(
+    plot_df,
+    x="Kategória",
+    y="Arány (%)",
+    color="Adathalmaz",
+    barmode="group",
+    text="Arány (%)",
+    title="3-nyilas körök eloszlása: Profi-fókuszú Pilot vs. Teljes Adatbázis",
+)
+fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
+fig.update_layout(yaxis_range=[0, 52])
+fig.show()
+```
+
+![Teljes adatbázis: kezdési előny (p_hold) szintenként](../reports/figures/full_phold_by_stage.png)
+
+![Teljes adatbázis: kiszálló zónák és DO (1|2|3)](../reports/figures/full_checkout_zones_and_do.png)
+
+![Teljes adatbázis: nyertes leg nyílszám eloszlása](../reports/figures/full_leg_darts_dist.png)
+
+---
+
+## A TV Major Híd-Validáció (Hogyan kötjük össze a két világot?)
+
+Ahogy az 1. riportban terveztük, az OddsPortalon fenn lévő **8 nagy PDC TV Major** (pl. *World Championship*, *Premier League*, *World Matchplay*, *Grand Slam*) meccseit úgy értékeljük ki, hogy minden játékoshoz megkeressük az adott meccs napjánál **szigorúan korábbi** legfrissebb DartConnect profilját (`ProfileTimeline`, nulla jövőbeli adatszivárgással).
+
+```{mermaid}
+flowchart LR
+    DC["DartConnect Idővonal\n(12 793 meccs)"] -->|"szigorúan dc_date < odds_date"| TL["ProfileTimeline\n(Játékos-állapot adott napon)"]
+    TL -->|"Jól ismert (10+ meccs)"| SIM["Monte Carlo\nLeg- & Meccs-szimulátor"]
+    TL -->|"Kevés előzmény (<10 meccs)"| SIM
+    OP["OddsPortal 37 torna\n(2 295 záró szorzó)"] --> MATCH["Párosított Meccsek\n(n = 1 163)"]
+    MATCH --> SIM
+    SIM --> WF["18-lépcsős időrendi teszt\n(1 013 éles meccs)"]
+```
+
+A `2 295` OddsPortal meccsből **`1 163`** párosult meccs előtti profillal (`351` **jól ismert** meccs, ahol mindkét játékosnak legalább `10` korábbi DartConnect meccse volt, és `812` **kevés előzményű** meccs). A szigorú időrendi kiértékelés **`1 013`** éles, vakon tesztelt meccsen futott le (`18` időrendi lépcsőben).
+
+---
+
+## Eredmények — Mennyit számít a játékosok múltja?
+
+### Kevés előzmény vs. Jól ismert játékosok (A legfontosabb kísérlet)
+
+Az 1. riportban azt állítottuk, hogy a nyers szimulátor gyengébb teljesítménye a túl kevés múltbeli meccsből adódó óvatos „átlaghoz húzás” miatt van. A teljes adaton ezt **közvetlenül le tudtuk mérni** (a *Becslési hiba / LogLoss* annál jobb, minél kisebb):
+
+```{python}
+wc = bt_full["warm_vs_cold_oos"]
+wc_df = pd.DataFrame([
+    {
+        "Alcsoport": "Kevés előzmény (<10 korábbi meccs)",
+        "Éles Meccsek": wc["cold_lt10"]["n"],
+        "Összhang a piaccal (r)": round(wc["cold_lt10"]["corr_sim_mkt"], 4),
+        "Nyers Szim. Hiba (LogLoss)": round(wc["cold_lt10"]["logloss_raw_sim"], 4),
+        "Kalibrált Hiba (LogLoss)": round(wc["cold_lt10"]["logloss_calibrated_oos"], 4),
+        "Piac Hiba (LogLoss)": round(wc["cold_lt10"]["logloss_market"], 4),
+    },
+    {
+        "Alcsoport": "Jól ismert (10+ korábbi meccs)",
+        "Éles Meccsek": wc["warm_ge10"]["n"],
+        "Összhang a piaccal (r)": round(wc["warm_ge10"]["corr_sim_mkt"], 4),
+        "Nyers Szim. Hiba (LogLoss)": round(wc["warm_ge10"]["logloss_raw_sim"], 4),
+        "Kalibrált Hiba (LogLoss)": round(wc["warm_ge10"]["logloss_calibrated_oos"], 4),
+        "Piac Hiba (LogLoss)": round(wc["warm_ge10"]["logloss_market"], 4),
+    },
+    {
+        "Alcsoport": "ÖSSZESEN (Éles teszt)",
+        "Éles Meccsek": bt_full["n_walkforward_oos"],
+        "Összhang a piaccal (r)": round(bt_full["corr_sim_mkt"], 4),
+        "Nyers Szim. Hiba (LogLoss)": round(bt_full["logloss_raw_sim"], 4),
+        "Kalibrált Hiba (LogLoss)": round(bt_full["logloss_calibrated_oos"], 4),
+        "Piac Hiba (LogLoss)": round(bt_full["logloss_market"], 4),
+    },
+])
+display(Markdown(wc_df.to_markdown(index=False)))
+```
+
+::: {.callout-tip}
+## A hipotézis 100%-osan beigazolódott!
+Amint mindkét játékosnak megvan legalább **`10` korábbi meccse (`Jól ismert` kategória)**:
+- A szimulátor és a bukmékeri záró oddsok közötti összhang **`0.342`-ről `0.504`-re ugrik**!
+- A nyers szimulátor hibája **`0.800`-ról `0.719`-re csökken**!
+- A kalibrált hiba (**`0.5887`**) pedig mindössze **`0.0046`**-tal marad el a világ egyik legélesebb piacának záró oddsaitól (**`0.5841`**)!
+:::
+
+### Teljesítmény tornatípusonként (Közvetlen átfedés vs. TV Major híd)
+
+```{python}
+grp = bt_full["by_tournament_group_oos"]
+grp_rows = []
+for name in ["UK Open", "PDC TV Majors", "WDF"]:
+    g = grp[name]
+    e2 = g["edge_0.02"]
+    grp_rows.append({
+        "Tornacsoport": name,
+        "Éles Meccs": g["n"],
+        "Piac Hiba (LogLoss)": round(g["logloss_market"], 4),
+        "Kalibrált Hiba (LogLoss)": round(g["logloss_calibrated_oos"], 4),
+        "Fogadások (>=+2% előny)": e2["n_bets"],
+        "Megtérülés / ROI (>=+2%)": f"{e2['roi_pct']:.2f}%",
+        "Z-score": round(e2["z_score"], 2),
+    })
+display(Markdown(pd.DataFrame(grp_rows).to_markdown(index=False)))
+```
+
+![Teljes adatbázis: Jól ismert vs. Kevés előzményű meccsek és kalibrációs görbe](../reports/figures/full_backtest_calibration_and_probs.png)
+
+![Teljes adatbázis: Kumulatív Walk-Forward ROI görbe](../reports/figures/full_backtest_cumulative_roi.png)
+
+### Bukmékeri haszonkulcs (Overround) az OddsPortalon
+
+A `2 295` leszedett meccsen a bukmékerek átlagos haszonkulcsa (overround) **`{python} eda_full['oddsportal_summary']['overround']['mean_overround_pct']`%** (medián: `{python} eda_full['oddsportal_summary']['overround']['median_overround_pct']`%). Ez azt jelenti, hogy hosszú távon egy stratégiának legalább ekkora (`~3.1%`) információs előnyt kell elérnie a záró oddson, hogy nyereséges legyen — vagy korábbi (nyitó) oddsokon kell megfognia a value-t.
+
+---
+
+## Új Generációs Modellek: Fázis-indexek, PPR és PCA a Walk-Forward Teszten
+
+A [Fázis-klaszterezési elemzésben](darts_phase_clustering.html) igazoltuk, hogy a 4 játékszakasz (`Tömegelés`, `Setup`, `Kiszálló`, `Befejezés`) a profi PDC mezőnyben szinte teljesen független egymástól (`r = 0.1736`), és a **`Széles kiszálló (>240 | 131–240 | 41–130 | <=40)`** felosztás adja a legerősebb meccs- és leg-szintű magyarázóerőt.
+
+Ezt a tudást közvetlenül beépítettük `7` különböző modellbe a `models/phase_feature_models.py` modulban, és **szigorúan meccs előtti** idővonalon (`PhaseTimeline`, nulla jövőbeli adatszivárgással) összehasonlítottuk őket pontosan ugyanazon az **`1 013`** Walk-Forward tesztmeccsen:
+
+- **Külön PDC vs. WDF prior:** a `10 972` amatőr WDF meccs már nem húzza le a profik kiinduló `PPR` átlagát.
+- **Fázis-specifikus EMA-súlyok:** a stabilabb `Tömegelés` és `Setup` gyorsabb (`alpha = 0.15`), a közepes `Kiszálló` (`0.10`), a zajosabb `Befejezés` pedig lassú (`alpha = 0.06`) mozgóátlagot kapott.
+- **Zero-leakage PCA:** a `StandardScaler` + `PCA(3 komponens)` + `LogReg` kizárólag a tanító ablakon tanul, a 3 főkomponens pedig megőrzi a variancia **`92.3%`**-át (`74.9% + 9.9% + 7.5%`).
+
+### A 7 Modell Összehasonlítása (1 013 éles tesztmeccsen)
+
+```{python}
+pm_rows = []
+for m in pm["models"]:
+    ov = m["metrics"]["overall"]
+    wm = m["metrics"]["warm_ge10"]
+    e2 = m["metrics"]["betting"]["edge_0.02"]
+    uk2 = m["metrics"]["betting"]["uk_open_edge_0.02"]
+    pm_rows.append({
+        "Modell": m["label"],
+        "Összes Hiba (LogLoss)": round(ov["logloss"], 4),
+        "Találati erő (AUC)": round(ov["roc_auc"], 4),
+        "Jól ismert Hiba (10+ meccs)": round(wm["logloss"], 4),
+        "Jól ismert AUC": round(wm["roc_auc"], 4),
+        "Megtérülés / ROI >=+2% (n)": f"{e2['roi_pct']:.2f}% ({e2['n_bets']})",
+        "UK Open ROI >=+2%": f"{uk2['roi_pct']:.2f}%",
+    })
+display(Markdown(pd.DataFrame(pm_rows).to_markdown(index=False)))
+```
+
+![7 modell összehasonlítása: Becslési hiba (LogLoss) és Találati erő (AUC)](../reports/figures/full_phase_models_comparison.png)
+
+![Kumulatív megtérülés (ROI) a fázis-alapú modellekkel](../reports/figures/full_phase_models_roi.png)
+
+::: {.callout-tip}
+## Mit tanultunk a 7 modell versenyéből?
+1. **A fázis-indexek + szimulátor megveri a sima 3-nyilas átlagot (`PPR`) a jól ismert (10+ meccses) játékosoknál:** a piac nélküli modellek közül a **`Model D: Pure (Sim + 4 Fázis + PPR)`** érte el a legalacsonyabb becslési hibát (**`0.6668`** vs. `PPR only`: `0.6713`, `Nyers Szimulátor`: `0.7186`), és `>= +2%` előnynél gyakorlatilag nullszaldós (**`-0.33%` megtérülés**, `871` fogadás) még a `3.07%`-os bukmékeri haszonkulcs mellett is!
+2. **A `PCA` (adat-tömörítés) hatása:** a 3 főkomponens (`92.3%` megőrzött információ) csökkentette a `4 Fázis-index` zaját (`hiba: 0.6909 → 0.6887`, `találati erő: 0.5323 → 0.5410`).
+3. **A `Hibrid (Model E)` a közvetlen átfedésen (`UK Open`):** a jól ismert játékosoknál `0.5937`-es hibát (`0.7246` AUC) hozott, és a `UK Open`-en **`+2.08%`** (`>= 2%` előnynél) illetve **`+4.18%`** (`>= 5%` előnynél) megtérülést ért el!
+:::
+
+---
+
+## Következtetések és a Következő Fejlesztési Lépések
+
+1. **A Mini Pilot tanulsága beigazolódott:** Az előzményadatok növelésével (`kevés előzmény` → `10+ meccs`) látványosan javult a szimulátor pontossága (`r = 0.504`), a közvetlen **`UK Open`** átfedésen (`n=185`) pedig a kalibrált modell **`0.6183`**-as hibával hozta a piac szintjét (`0.6173`) és enyhén pozitív (**`+1.94%`**) megtérülést mutatott (`n=52`).
+2. **Miért veszteséges még a `PDC TV Majors` (`-19.52%`)?**
+   - A `2023`-as adatokban lévő **`10 972` amatőr `WDF_Other` meccs** lehúzta a közös kiindulási átlagot (`69.86` pont/kör), amibe a kevés meccsel rendelkező profik is beleszaladtak.
+   - A `2024–2025`-ös `Players Championship` tornák nagy része még nincs letöltve, így a `2024–2025`-ös TV Majoröknél sok játékosnak kevés volt a friss előzménye.
+3. **Konkrét következő lépések az élesítéshez:**
+   - **1. Külön PDC vs. WDF kiindulási átlag:** már elkezdtük szétválasztani a profi `PDC` és amatőr `WDF` szintet, ezt érdemes a szimulátorba is véglegesíteni.
+   - **2. `2024–2025` Players Championship pótlása:** `python scripts/collect_full_dataset.py --skip-oddsportal` lefuttatása, hogy a `2024–2025`-ös TV Majorökön is minden játékosról legyen legalább `10+` friss meccsünk.
+   - **3. Másodlagos piacok (`Handicap`, `Over/Under legs`, `180s`):** ahol a bukmékerek kisebb figyelmet fordítanak az árazásra, mint a fő `1/2` győztes piacon.

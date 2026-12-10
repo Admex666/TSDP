@@ -57,7 +57,10 @@ This document defines the authoritative data sources, endpoints, schemas, and co
 
 ---
 
-## 3. Local Storage (`data/`)
+## 3. Local Storage & Reports (`data/`, `reports/`)
 
-- `data/raw/` — Raw JSON saves and/or SQLite checkpoint database (enables resumable scraping by skipping already-fetched `mi` IDs).
-- `data/processed/` — Normalized Parquet/DuckDB tables: `tournaments`, `matches`, `opponents`, `legs`, `turns`, `odds`.
+- `data/raw/dartconnect_test.db` — Mini Pilot SQLite checkpoint DB (`1,416` matches, `14,284` legs, `159,122` turns, `362` odds).
+- `data/raw/dartconnect_full.db` — Full historical SQLite DB (`534.53 MB`: `476` tournaments, `12,793` matches, `62,792` legs, `977,382` turns, `2,295` OddsPortal rows across `37` tournaments with `3.07%` mean overround).
+- `data/processed/` — Mini Pilot Parquet tables (`matches.parquet`, `legs.parquet`, `turns.parquet`, `odds.parquet`) and JSON summaries (`eda_summary.json`, `backtest_summary.json`, `eda_full_summary.json`, `backtest_full_summary.json`, `phase_analysis_summary.json`, `phase_boundary_analysis.json`, `phase_models_summary.json`, `inplay_tracking_summary.json`, `player_phase_clusters.parquet`).
+- `data/processed/full/` — Full-dataset normalized Parquet tables (`matches.parquet`, `legs.parquet`, `turns.parquet`, `odds.parquet`).
+- `reports/` — Quarto `.qmd` sources and self-contained HTML reports (`darts_pilot_thesis.html`, `darts_full_thesis.html`, `darts_phase_clustering.html`, `darts_inplay_tracking.html`) + `reports/figures/*.png` (180-dpi charts).

@@ -1,0 +1,215 @@
+---
+title: "Darts Fázis-Klaszterezés és Teljesítményindexek"
+subtitle: "Tömegelés, Setup, Kiszálló és Befejezés — Mennyivel mondanak többet a 3-nyilas átlagnál?"
+author: "TipForge Darts Analytics"
+date: "2026-12-10"
+lang: hu
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-title: "Tartalomjegyzék"
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    smooth-scroll: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{python}
+import json
+from pathlib import Path
+import pandas as pd
+import plotly.express as px
+from IPython.display import Markdown, display
+
+ROOT = Path("..").resolve()
+with (ROOT / "data" / "processed" / "phase_analysis_summary.json").open("r", encoding="utf-8") as f:
+    pa = json.load(f)
+with (ROOT / "data" / "processed" / "phase_boundary_analysis.json").open("r", encoding="utf-8") as f:
+    pba = json.load(f)
+
+clusters_df = pd.read_parquet(ROOT / "data" / "processed" / "player_phase_clusters.parquet")
+```
+
+::: {.callout-note appearance="simple"}
+## Vezetői Összefoglaló
+A 3-nyilas átlag (`PPR`) olyan, mint egy autó átlagsebessége: nem árulja el, hogy valaki az autópályán gyors, vagy a városi kanyarokban ügyes. Ebben a vizsgálatban **`12 793` meccs (`62 792` leg, `931 392` lejátszott kör)** minden egyes dobását **4 játékszakaszra** bontottuk (`Tömegelés`, `Setup`, `Kiszálló`, `Befejezés`), kiszámoltuk mindegyikre a 0–100-as játékos-indexet, és megmértük a hatásukat a végeredményre.
+
+**Fő eredmény:** Egyetlen leg kimenetelét a sima `PPR` **`0.8616`**-os `ROC-AUC` pontossággal magyarázza — a **4 fázis-index együtt viszont `0.9667`-et** ér el (`LogLoss`: `0.4499` → **`0.2314`**)!
+:::
+
+---
+
+## A 4 Játékfázis Felosztása
+
+Minden lejátszott kört a dobás előtti maradék pontszám (`prev_score`) alapján egyértelműen besoroltunk a négy fázis egyikébe:
+
+```{mermaid}
+flowchart LR
+    T["1. Tömegelés\n(prev_score > 200)\n594 191 kör"] --> S["2. Setup\n(101 - 200)\n152 316 kör"]
+    S --> K["3. Kiszálló-zóna\n(41 - 100)\n83 820 kör"]
+    K --> B["4. Befejezés\n(<= 40)\n101 065 kör"]
+```
+
+- **Tömegelés (`>200`):** tiszta pontgyűjtés (`100+`, `140+`, `180` arány és átlagpont).
+- **Setup (`101–200`):** hogyan készíti elő a játékos a kiszállót (elkerüli-e a „mumus” számokat, mint `169, 168, 166, 165, 163, 162, 159`, és leér-e `<=100`-ra).
+- **Kiszálló (`41–100`):** 2–3 nyilas kombinációs zóna (sikerarány + `<=40`-re állás).
+- **Befejezés (`<=40`):** közvetlen dupla zárás (sikerarány és `DO (1|2|3)` sebesség).
+
+A négy fázisból kétféle indexet képeztünk:
+1. **Részenkénti 0–100 indexek** (`idx_tomegeles`, `idx_setup`, `idx_kiszallo`, `idx_befejezes` — `50` a mezőnyátlag, kis mintaszámnál ebbe húzunk vissza).
+2. **Összesített index (`idx_osszesitett`):** a leg-kimenetelből tanult súlyozással: **Tömegelés (`33.9%`)**, **Befejezés (`29.8%`)**, **Kiszálló (`22.2%`)**, **Setup (`14.1%`)**.
+
+---
+
+## Játékos-Klaszterezés (Milyen típusú játékosok vannak?)
+
+A legalább `5` meccsel rendelkező **`{python} pa['clustering']['eligible_players']`** játékost `K-Means` algoritmussal csoportosítottuk a 4 fázis-indexük alapján (`k = 4`, Silhouette = `{python} pa['clustering']['selected_silhouette']`):
+
+```{python}
+cl_rows = [
+    {
+        "Klaszter": c["cluster_label"],
+        "Játékosok": c["players_count"],
+        "Átlag PPR": c["mean_ppr"],
+        "Tömegelés": c["idx_tomegeles"],
+        "Setup": c["idx_setup"],
+        "Kiszálló": c["idx_kiszallo"],
+        "Befejezés": c["idx_befejezes"],
+        "Összesített": c["idx_osszesitett"],
+    }
+    for c in pa["clustering"]["clusters"]
+]
+display(Markdown(pd.DataFrame(cl_rows).to_markdown(index=False)))
+```
+
+```{python}
+sample_cl = clusters_df.dropna(subset=["mean_ppr"]).copy()
+fig_cl = px.scatter(
+    sample_cl,
+    x="idx_tomegeles",
+    y="idx_befejezes",
+    color="cluster_label",
+    size="matches_played",
+    hover_data=["player_name", "mean_ppr", "idx_setup", "idx_kiszallo", "idx_osszesitett"],
+    title="1 712 játékos elhelyezkedése: Tömegelés vs. Befejezés index (interaktív)",
+    labels={
+        "idx_tomegeles": "Tömegelés index (0-100)",
+        "idx_befejezes": "Befejezés index (0-100)",
+        "cluster_label": "Játékostípus",
+    },
+)
+fig_cl.show()
+```
+
+![K-Means klaszterek hőtérképe a 4 fázis-indexen](../reports/figures/phase_clusters_radar_or_heatmap.png)
+
+---
+
+## Benchmark Összehasonlítás: 4 Fázis vs. Sima 3-nyilas Átlag (`PPR`)
+
+Mennyivel jobban magyarázzák a 4 fázis-indexek a **leg** és a **mérkőzés** végeredményét, mint a hagyományos benchmarkok?
+
+```{python}
+leg_bm = pa["benchmarks"]["leg_level"]
+match_bm = pa["benchmarks"]["match_level"]
+
+bm_rows = []
+for name in ["PPR különbség", "Tömegelés index", "Setup index", "Kiszálló index", "Befejezés index", "4 Fázis együtt"]:
+    bm_rows.append({
+        "Modell / Benchmark": name,
+        "Leg ROC-AUC": leg_bm[name]["roc_auc"],
+        "Leg LogLoss": leg_bm[name]["log_loss"],
+        "Meccs ROC-AUC": match_bm[name]["roc_auc"],
+        "Meccs LogLoss": match_bm[name]["log_loss"],
+    })
+bm_rows.append({
+    "Modell / Benchmark": "Összesített + PPR (+ Kezdőelőny)",
+    "Leg ROC-AUC": leg_bm["Összesített + PPR + Kezdő"]["roc_auc"],
+    "Leg LogLoss": leg_bm["Összesített + PPR + Kezdő"]["log_loss"],
+    "Meccs ROC-AUC": match_bm["Összesített + PPR"]["roc_auc"],
+    "Meccs LogLoss": match_bm["Összesített + PPR"]["log_loss"],
+})
+display(Markdown(pd.DataFrame(bm_rows).to_markdown(index=False)))
+```
+
+![Leg- és meccs-kimenetel benchmarkok (ROC-AUC)](../reports/figures/phase_outcome_benchmarks.png)
+
+### Melyik fázis dönti el a meccset? (Profi PDC vs. WDF különbség!)
+
+A standardizált hatásméretek (`beta`) elárulják, hogy **a profi PDC és az amatőr/regionális WDF nem ugyanazon a fázison dől el**:
+
+- **Profi PDC legeken (`15 615` leg):** a **`Kiszálló` (`41–100`, `beta = 4.07`)** a legerősebb győzelmi motor, még a `Befejezést` (`<=40`, `beta = 3.79`) is megelőzi! Ha két profi egyaránt jól tömegel, az nyeri a leget, aki 41–100-ról 1 körből megoldja.
+- **WDF legeken (`47 177` leg):** a **`Befejezés` (`<=40`, `beta = 2.19`)** dominál (`Kiszálló`: `1.24`), mert az amatőr/regionális szinten sokkal többször ragadnak be a duplákra.
+
+![Fázisok standardizált hatásmérete (PDC vs. WDF)](../reports/figures/phase_importance_betas.png)
+
+---
+
+## Előkészítés a Jövőbeli Predikcióhoz: Mennyire stabilak az indexek?
+
+A te későbbi ötleted az, hogy ezeket a fázis-indexeket **a legutóbbi mérkőzésekről összegezve és súlyozva (EMA)** adjuk be előrejelző változóként a modellnek. Ehhez megmértük a **meccsről meccsre való stabilitást** (`lag-1` autokorreláció `r`, `17 414` egymást követő meccspáron):
+
+```{python}
+st = pa["temporal_stability_lag1"]
+st_rows = [
+    {"Mutató": "PPR (3-nyilas átlag)", "Meccsről meccsre korreláció (r)": st["ppr"]["lag1_r"], "Mintapárok": st["ppr"]["n_pairs"]},
+    {"Mutató": "Összesített Fázis-index", "Meccsről meccsre korreláció (r)": st["idx_osszesitett"]["lag1_r"], "Mintapárok": st["idx_osszesitett"]["n_pairs"]},
+    {"Mutató": "Setup index (101-200)", "Meccsről meccsre korreláció (r)": st["idx_setup"]["lag1_r"], "Mintapárok": st["idx_setup"]["n_pairs"]},
+    {"Mutató": "Tömegelés index (>200)", "Meccsről meccsre korreláció (r)": st["idx_tomegeles"]["lag1_r"], "Mintapárok": st["idx_tomegeles"]["n_pairs"]},
+    {"Mutató": "Kiszálló index (41-100)", "Meccsről meccsre korreláció (r)": st["idx_kiszallo"]["lag1_r"], "Mintapárok": st["idx_kiszallo"]["n_pairs"]},
+    {"Mutató": "Befejezés index (<=40)", "Meccsről meccsre korreláció (r)": st["idx_befejezes"]["lag1_r"], "Mintapárok": st["idx_befejezes"]["n_pairs"]},
+]
+display(Markdown(pd.DataFrame(st_rows).to_markdown(index=False)))
+```
+
+![Fázis-indexek időbeli stabilitása (lag-1 autokorreláció)](../reports/figures/phase_stability_lag1.png)
+
+::: {.callout-important}
+## Mit jelent ez a súlyozott, meccs előtti változók tervezésénél?
+1. **`Tömegelés` (`r = 0.568`) és `Setup` (`r = 0.580`) + `Összesített index` (`r = 0.707`):** Ezek stabil játékos-képességek! Érdemes őket **gyorsabb EMA-súllyal** (pl. `alpha = 0.15–0.20`, utolsó `10–15` meccs) követni.
+2. **`Befejezés` (`r = 0.308`):** Egyetlen meccsen nagyon zajos (kevés kísérlet miatt), ezért **tilos** csak az előző `1–2` meccs alapján megítélni! A befejező indexnél **lassú EMA (`alpha = 0.05–0.08`)** és erősebb hosszú távú simítás kell.
+3. **Következő lépés:** Ezeket a fázis-specifikus EMA indexeket be tudjuk építeni a `features/player_profiles.py`-ba és a 3. lépcsős kalibrátorba (`logit(p_sim)` mellé), hogy a meccs előtti predikció is profitáljon a 4 fázis különválasztásából!
+:::
+
+---
+
+## Korreláció-elemzés és Fázishatárok Optimalizálása
+
+Két fontos kérdést is megvizsgáltunk a 4 fázis-indexszel kapcsolatban:
+1. **Mennyire függetlenek egymástól a fázisok?** (Ha két index `r = 0.90`-nel együtt mozogna, akkor felesleges lenne külön számolni őket.)
+2. **Léteznek-e jobb pontszám-határok** a jelenlegi `>200 | 101–200 | 41–100 | <=40` felosztásnál?
+
+### Fázisok közötti korreláció (Profi PDC vs. Teljes mezőny)
+
+A `PDC` profiknál (`3 324` játékos-meccs) a 4 fázis-index közötti átlagos korreláció mindössze **`r = 0.1736`** (pl. `Kiszálló` vs. `Befejezés` `r = 0.0577`, a legmagasabb is csak `0.2987`). Ez bizonyítja, hogy **nincs multikollinearitás**: a profi dartsban a tömegelés, a setup, a kiszálló-kombináció és a duplázás valóban 4 különálló képesség!
+
+![Fázis-indexek korrelációs mátrixa (PDC Profi vs. WDF / Összes)](../reports/figures/phase_correlation_matrix.png)
+
+### 6 fázishatár-konfiguráció összehasonlítása (Grid Search)
+
+```{python}
+grid_rows = []
+for g in pba["boundary_grid_search"]:
+    grid_rows.append({
+        "Konfiguráció": g["label"],
+        "Átl. korreláció (All / PDC)": f"{g['mean_off_diag_r_all']:.3f} / {g['mean_off_diag_r_pdc']:.3f}",
+        "Meccs AUC (All / PDC)": f"{g['match_cv_all']['roc_auc']:.4f} / {g['match_cv_pdc']['roc_auc']:.4f}",
+        "Leg AUC (All / PDC)": f"{g['leg_cv_all']['roc_auc']:.4f} / {g['leg_cv_pdc']['roc_auc']:.4f}",
+        "Lag-1 stabilitás (Össz.)": g["lag1_stability"]["idx_osszesitett"]["lag1_r"],
+    })
+display(Markdown(pd.DataFrame(grid_rows).to_markdown(index=False)))
+```
+
+![6 fázishatár-konfiguráció összehasonlítása](../reports/figures/phase_boundary_comparison.png)
+
+::: {.callout-tip}
+## Melyik határ nyert?
+- **Predikciós erőben a `Széles kiszálló (>240 | 131–240 | 41–130 | <=40)` lett a legjobb:** a meccs-szintű `ROC-AUC`-ot **`0.9593`-ról `0.9633`-ra** (PDC), a leg-szintűt pedig **`0.9958`-ról `0.9973`-ra** (PDC) emelte úgy, hogy a stabilitása (`0.7067`) is megmaradt!
+- **Függetlenségben és stabilitásban a `250-es setup (>250 | 101–250 | 41–100 | <=40)` nyert:** a legalacsonyabb fázisközi korrelációt (`r = 0.3752`) és a legmagasabb időbeli stabilitást (`lag-1 r = 0.7268`) hozta — kiváló jelölt a meccs előtti EMA változókhoz.
+:::
