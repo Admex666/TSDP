@@ -30,6 +30,8 @@ from IPython.display import Markdown, display
 ROOT = Path("..").resolve()
 with (ROOT / "data" / "processed" / "inplay_tracking_summary.json").open("r", encoding="utf-8") as f:
     ip = json.load(f)
+with (ROOT / "data" / "processed" / "inplay_backtest_summary.json").open("r", encoding="utf-8") as f:
+    ib = json.load(f)
 ```
 
 ::: {.callout-note appearance="simple"}
@@ -155,9 +157,52 @@ display(Markdown(pd.DataFrame(cb_rows).to_markdown(index=False)))
 
 ![Balszerencsés tömegelő: fordítási arányok és Comeback AUC](../reports/figures/inplay_comeback_detector.png)
 
+---
+
+## Közelítő Élő Backtest (Szimulált `6%`-os haszonkulcsú bukméker ellen)
+
+Mivel történeti élő oddsaink még nincsenek, felépítettünk egy **közelítő bukméker-modellt**, amely pontosan úgy árazza az élő meccset, ahogy egy klasszikus eredményjelző-alapú algoritmus: az **aktuális leg-állás + az addigi élő 3-nyilas átlag (`PPR`)** alapján számolja a fair esélyt, majd rátesz **`6%` bukmékeri haszonkulcsot**.
+
+Ezzel szemben állítottuk a mi **`Állás + Élő Fázis-indexek`** modellünket (`12 761` meccs, **meccsenként legfeljebb 1 független fogadással**):
+
+```{python}
+st_map = {
+    "overall": "Teljes mezőny",
+    "pdc": "PDC Profi",
+    "comeback": "Balszerencsés tömegelő (Összes)",
+    "pdc_comeback": "PDC Balszerencsés tömegelő",
+}
+ib_rows = []
+for key, label in st_map.items():
+    for thr in ["0.02", "0.03", "0.05"]:
+        r = ib["strategies"][key][thr]
+        ib_rows.append({
+            "Stratégia": label,
+            "Előny küszöb": f"+{int(float(thr)*100)}%",
+            "Fogadások (n)": r["n_bets"],
+            "Találat": f"{r['win_rate']*100:.1f}%",
+            "Átl. szorzó": round(r["avg_odds"], 2),
+            "Flat Megtérülés (ROI)": f"+{r['roi_pct']:.2f}%" if r["roi_pct"] >= 0 else f"{r['roi_pct']:.2f}%",
+            "Z-score": round(r["z_score"], 2),
+            "0.25x Kelly ROI": f"+{r['kelly_roi_pct']:.2f}%" if r["kelly_roi_pct"] >= 0 else f"{r['kelly_roi_pct']:.2f}%",
+        })
+display(Markdown(pd.DataFrame(ib_rows).to_markdown(index=False)))
+```
+
+![Közelítő élő backtest: kumulatív profit görbék (6% haszonkulcs mellett)](../reports/figures/inplay_backtest_roi_curves.png)
+
+![Közelítő élő backtest: megtérülés és Z-score az előny-küszöbök szerint](../reports/figures/inplay_backtest_edge_buckets.png)
+
+::: {.callout-warning}
+## Fontos józan megjegyzés a szimulált eredményekhez!
+A táblázatban látható extrém magas számok (`+14%`–`+58%` ROI) **szimulált bukmékeri árak** ellen születtek, amelyek **nem** tartalmazzák a meccs előtti nyitó/záró esélyeket (csak a meccsállást és a napi élő `PPR`-t). A valódi élő bukmékerek az első 1–3 legben még erősen támaszkodnak a meccs előtti szorzókra is — így élesben a nyereség várhatóan jóval szerényebb lesz ennél.
+
+Viszont az irány **egyértelmű**: ha egy élő piac túl gyorsan reagál a nyers `PPR`-re vagy a leg-állásra, a **4 élő fázis-index** (különösen a *„balszerencsés tömegelő”* helyzetekben) valódi előnyt ad.
+:::
+
 ::: {.callout-tip}
 ## Üzleti és Fogadási Következtetés
 1. **Meccsen belül a 4 fázis-index jobb, mint a sima 3-nyilas átlag (`PPR`):** minden legben pontosabban jelzi a meccs végkimenetelét (`+0.015–0.020` `AUC` előny a PDC meccsek elején).
 2. **A „balszerencsés tömegelő” valódi élő előny:** amikor valaki `1` leggel hátrányban van, de a `Tömegelés + Setup` indexe jobb, **`36.43%`-ban** megnyeri a meccset (a profi PDC-n `35.96%`-ban, szemben a gyengébb játékosok `22.20%`-ával). A fordítások előrejelzésében a fázis-indexek (`0.6792` / PDC `0.6454`) egyértelműen megverik a `PPR`-t (`0.6690` / PDC `0.6301`).
-3. **Következő lépés:** ha élő (in-play) szorzókat is gyűjtünk a meccs közben, pontosan ezeket a „balszerencsés tömegelő” helyzeteket érdemes megcélozni!
+3. **Következő lépés:** a `DartConnect` élő állása mellé érdemes valódi **élő (in-play) szorzókat** gyűjteni (pl. `tippmix_api` mintájára), hogy ezeket a helyzeteket valódi piaci árakon is leteszteljük!
 :::

@@ -1,0 +1,189 @@
+{
+  "metadata": {
+    "n_matches_total": 12793,
+    "n_snapshots_oof": 47214,
+    "n_unique_matches_oof": 12761,
+    "legs_range": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "comeback_legs": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "bookmaker_model": [
+      "leg_diff",
+      "abs_leg_diff",
+      "legs_played",
+      "live_match_ppr_diff"
+    ],
+    "phase_model": [
+      "leg_diff",
+      "abs_leg_diff",
+      "legs_played",
+      "live_tomegeles_diff",
+      "live_setup_diff",
+      "live_kiszallo_diff",
+      "live_befejezes_diff"
+    ],
+    "bookmaker_margin": 1.06,
+    "kelly_fraction": 0.25,
+    "cv_scheme": "5-fold GroupKFold(groups=mi) per leg k",
+    "deduplication": "At most 1 bet per match mi (earliest leg k with edge >= threshold)",
+    "runtime_seconds": 22.58,
+    "figures": {
+      "roi_curves": "E:\\Data\\TSDP\\scripts\\TipForge\\darts\\reports\\figures\\inplay_backtest_roi_curves.png",
+      "edge_buckets": "E:\\Data\\TSDP\\scripts\\TipForge\\darts\\reports\\figures\\inplay_backtest_edge_buckets.png"
+    }
+  },
+  "strategies": {
+    "overall": {
+      "0.02": {
+        "edge_threshold": 0.02,
+        "n_bets": 7274,
+        "wins": 3331,
+        "win_rate": 0.4579,
+        "avg_odds": 3.8744,
+        "total_profit": 1041.4,
+        "roi_pct": 14.32,
+        "z_score": 7.2,
+        "kelly_roi_pct": 18.81
+      },
+      "0.03": {
+        "edge_threshold": 0.03,
+        "n_bets": 5960,
+        "wins": 2818,
+        "win_rate": 0.4728,
+        "avg_odds": 3.4975,
+        "total_profit": 1018.81,
+        "roi_pct": 17.09,
+        "z_score": 8.35,
+        "kelly_roi_pct": 19.78
+      },
+      "0.05": {
+        "edge_threshold": 0.05,
+        "n_bets": 4048,
+        "wins": 1985,
+        "win_rate": 0.4904,
+        "avg_odds": 3.1625,
+        "total_profit": 920.01,
+        "roi_pct": 22.73,
+        "z_score": 9.83,
+        "kelly_roi_pct": 23.66
+      }
+    },
+    "pdc": {
+      "0.02": {
+        "edge_threshold": 0.02,
+        "n_bets": 1286,
+        "wins": 674,
+        "win_rate": 0.5241,
+        "avg_odds": 3.6588,
+        "total_profit": 619.58,
+        "roi_pct": 48.18,
+        "z_score": 10.6,
+        "kelly_roi_pct": 31.13
+      },
+      "0.03": {
+        "edge_threshold": 0.03,
+        "n_bets": 1125,
+        "wins": 599,
+        "win_rate": 0.5324,
+        "avg_odds": 3.4468,
+        "total_profit": 509.65,
+        "roi_pct": 45.3,
+        "z_score": 9.71,
+        "kelly_roi_pct": 31.18
+      },
+      "0.05": {
+        "edge_threshold": 0.05,
+        "n_bets": 833,
+        "wins": 448,
+        "win_rate": 0.5378,
+        "avg_odds": 3.2862,
+        "total_profit": 419.06,
+        "roi_pct": 50.31,
+        "z_score": 9.6,
+        "kelly_roi_pct": 34.28
+      }
+    },
+    "comeback": {
+      "0.02": {
+        "edge_threshold": 0.02,
+        "n_bets": 1264,
+        "wins": 452,
+        "win_rate": 0.3576,
+        "avg_odds": 3.6433,
+        "total_profit": 274.37,
+        "roi_pct": 21.71,
+        "z_score": 4.75,
+        "kelly_roi_pct": 29.2
+      },
+      "0.03": {
+        "edge_threshold": 0.03,
+        "n_bets": 1096,
+        "wins": 396,
+        "win_rate": 0.3613,
+        "avg_odds": 3.6573,
+        "total_profit": 261.14,
+        "roi_pct": 23.83,
+        "z_score": 4.84,
+        "kelly_roi_pct": 30.04
+      },
+      "0.05": {
+        "edge_threshold": 0.05,
+        "n_bets": 783,
+        "wins": 299,
+        "win_rate": 0.3819,
+        "avg_odds": 3.6354,
+        "total_profit": 245.3,
+        "roi_pct": 31.33,
+        "z_score": 5.4,
+        "kelly_roi_pct": 34.3
+      }
+    },
+    "pdc_comeback": {
+      "0.02": {
+        "edge_threshold": 0.02,
+        "n_bets": 334,
+        "wins": 142,
+        "win_rate": 0.4251,
+        "avg_odds": 3.7655,
+        "total_profit": 171.36,
+        "roi_pct": 51.31,
+        "z_score": 5.64,
+        "kelly_roi_pct": 51.64
+      },
+      "0.03": {
+        "edge_threshold": 0.03,
+        "n_bets": 299,
+        "wins": 130,
+        "win_rate": 0.4348,
+        "avg_odds": 3.7674,
+        "total_profit": 162.32,
+        "roi_pct": 54.29,
+        "z_score": 5.64,
+        "kelly_roi_pct": 52.24
+      },
+      "0.05": {
+        "edge_threshold": 0.05,
+        "n_bets": 225,
+        "wins": 98,
+        "win_rate": 0.4356,
+        "avg_odds": 3.7342,
+        "total_profit": 131.65,
+        "roi_pct": 58.51,
+        "z_score": 5.31,
+        "kelly_roi_pct": 54.4
+      }
+    }
+  }
+}
