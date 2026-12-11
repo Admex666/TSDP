@@ -1,0 +1,606 @@
+{
+  "pointByPoint": [
+    {
+      "set": 1,
+      "legs": [
+        {
+          "leg": 1,
+          "points": [
+            {
+              "homePoint": 501,
+              "awayPoint": 361,
+              "isHome": false
+            },
+            {
+              "homePoint": 361,
+              "awayPoint": 361,
+              "isHome": true
+            },
+            {
+              "homePoint": 361,
+              "awayPoint": 261,
+              "isHome": false
+            },
+            {
+              "homePoint": 266,
+              "awayPoint": 261,
+              "isHome": true
+            },
+            {
+              "homePoint": 266,
+              "awayPoint": 161,
+              "isHome": false
+            },
+            {
+              "homePoint": 218,
+              "awayPoint": 161,
+              "isHome": true
+            },
+            {
+              "homePoint": 218,
+              "awayPoint": 62,
+              "isHome": false
+            },
+            {
+              "homePoint": 84,
+              "awayPoint": 62,
+              "isHome": true
+            },
+            {
+              "homePoint": 84,
+              "awayPoint": 40,
+              "isHome": false
+            },
+            {
+              "homePoint": 18,
+              "awayPoint": 40,
+              "isHome": true
+            },
+            {
+              "homePoint": 18,
+              "awayPoint": 40,
+              "isHome": false
+            },
+            {
+              "homePoint": 0,
+              "awayPoint": 40,
+              "isHome": true
+            }
+          ],
+          "score": {
+            "homeScore": 1,
+            "awayScore": 0,
+            "throwing": 2,
+            "scoring": 1
+          }
+        },
+        {
+          "leg": 2,
+          "points": [
+            {
+              "homePoint": 401,
+              "awayPoint": 501,
+              "isHome": true
+            },
+            {
+              "homePoint": 401,
+              "awayPoint": 401,
+              "isHome": false
+            },
+            {
+              "homePoint": 359,
+              "awayPoint": 401,
+              "isHome": true
+            },
+            {
+              "homePoint": 359,
+              "awayPoint": 301,
+              "isHome": false
+            },
+            {
+              "homePoint": 304,
+              "awayPoint": 301,
+              "isHome": true
+            },
+            {
+              "homePoint": 304,
+              "awayPoint": 201,
+              "isHome": false
+            },
+            {
+              "homePoint": 251,
+              "awayPoint": 201,
+              "isHome": true
+            },
+            {
+              "homePoint": 251,
+              "awayPoint": 96,
+              "isHome": false
+            },
+            {
+              "homePoint": 151,
+              "awayPoint": 96,
+              "isHome": true
+            },
+            {
+              "homePoint": 151,
+              "awayPoint": 0,
+              "isHome": false
+            }
+          ],
+          "score": {
+            "homeScore": 1,
+            "awayScore": 1,
+            "throwing": 1,
+            "scoring": 2
+          }
+        },
+        {
+          "leg": 3,
+          "points": [
+            {
+              "homePoint": 501,
+              "awayPoint": 443,
+              "isHome": false
+            },
+            {
+              "homePoint": 473,
+              "awayPoint": 443,
+              "isHome": true
+            },
+            {
+              "homePoint": 473,
+              "awayPoint": 384,
+              "isHome": false
+            },
+            {
+              "homePoint": 415,
+              "awayPoint": 384,
+              "isHome": true
+            },
+            {
+              "homePoint": 415,
+              "awayPoint": 244,
+              "isHome": false
+            },
+            {
+              "homePoint": 235,
+              "awayPoint": 244,
+              "isHome": true
+            },
+            {
+              "homePoint": 235,
+              "awayPoint": 64,
+              "isHome": false
+            },
+            {
+              "homePoint": 170,
+              "awayPoint": 64,
+              "isHome": true
+            },
+            {
+              "homePoint": 170,
+              "awayPoint": 32,
+              "isHome": false
+            },
+            {
+              "homePoint": 71,
+              "awayPoint": 32,
+              "isHome": true
+            },
+            {
+              "homePoint": 71,
+              "awayPoint": 8,
+              "isHome": false
+            },
+            {
+              "homePoint": 20,
+              "awayPoint": 8,
+              "isHome": true
+            },
+            {
+              "homePoint": 20,
+              "awayPoint": 0,
+              "isHome": false
+            }
+          ],
+          "score": {
+            "homeScore": 1,
+            "awayScore": 2,
+            "throwing": 2,
+            "scoring": 2
+          }
+        },
+        {
+          "leg": 4,
+          "points": [
+            {
+              "homePoint": 405,
+              "awayPoint": 501,
+              "isHome": true
+            },
+            {
+              "homePoint": 405,
+              "awayPoint": 370,
+              "isHome": false
+            },
+            {
+              "homePoint": 265,
+              "awayPoint": 370,
+              "isHome": true
+            },
+            {
+              "homePoint": 265,
+              "awayPoint": 230,
+              "isHome": false
+            },
+            {
+              "homePoint": 132,
+              "awayPoint": 230,
+              "isHome": true
+            },
+            {
+              "homePoint": 132,
+              "awayPoint": 130,
+              "isHome": false
+            },
+            {
+              "homePoint": 40,
+              "awayPoint": 130,
+              "isHome": true
+            },
+            {
+              "homePoint": 40,
+              "awayPoint": 64,
+              "isHome": false
+            },
+            {
+              "homePoint": 0,
+              "awayPoint": 64,
+              "isHome": true
+            }
+          ],
+          "score": {
+            "homeScore": 2,
+            "awayScore": 2,
+            "throwing": 1,
+            "scoring": 1
+          }
+        },
+        {
+          "leg": 5,
+          "points": [
+            {
+              "homePoint": 501,
+              "awayPoint": 405,
+              "isHome": false
+            },
+            {
+              "homePoint": 405,
+              "awayPoint": 405,
+              "isHome": true
+            },
+            {
+              "homePoint": 405,
+              "awayPoint": 320,
+              "isHome": false
+            },
+            {
+              "homePoint": 305,
+              "awayPoint": 320,
+              "isHome": true
+            },
+            {
+              "homePoint": 305,
+              "awayPoint": 180,
+              "isHome": false
+            },
+            {
+              "homePoint": 173,
+              "awayPoint": 180,
+              "isHome": true
+            },
+            {
+              "homePoint": 173,
+              "awayPoint": 102,
+              "isHome": false
+            },
+            {
+              "homePoint": 40,
+              "awayPoint": 102,
+              "isHome": true
+            },
+            {
+              "homePoint": 40,
+              "awayPoint": 60,
+              "isHome": false
+            },
+            {
+              "homePoint": 0,
+              "awayPoint": 60,
+              "isHome": true
+            }
+          ],
+          "score": {
+            "homeScore": 3,
+            "awayScore": 2,
+            "throwing": 2,
+            "scoring": 1
+          }
+        }
+      ],
+      "score": {
+        "homeScore": 1,
+        "awayScore": 0,
+        "scoring": 1
+      }
+    },
+    {
+      "set": 2,
+      "legs": [
+        {
+          "leg": 1,
+          "points": [
+            {
+              "homePoint": 327,
+              "awayPoint": 501,
+              "isHome": true
+            },
+            {
+              "homePoint": 327,
+              "awayPoint": 442,
+              "isHome": false
+            },
+            {
+              "homePoint": 234,
+              "awayPoint": 442,
+              "isHome": true
+            },
+            {
+              "homePoint": 234,
+              "awayPoint": 387,
+              "isHome": false
+            },
+            {
+              "homePoint": 170,
+              "awayPoint": 387,
+              "isHome": true
+            },
+            {
+              "homePoint": 170,
+              "awayPoint": 287,
+              "isHome": false
+            },
+            {
+              "homePoint": 112,
+              "awayPoint": 287,
+              "isHome": true
+            },
+            {
+              "homePoint": 112,
+              "awayPoint": 172,
+              "isHome": false
+            },
+            {
+              "homePoint": 0,
+              "awayPoint": 172,
+              "isHome": true
+            }
+          ],
+          "score": {
+            "homeScore": 1,
+            "awayScore": 0,
+            "throwing": 1,
+            "scoring": 1
+          }
+        },
+        {
+          "leg": 2,
+          "points": [
+            {
+              "homePoint": 501,
+              "awayPoint": 402,
+              "isHome": false
+            },
+            {
+              "homePoint": 367,
+              "awayPoint": 402,
+              "isHome": true
+            },
+            {
+              "homePoint": 367,
+              "awayPoint": 262,
+              "isHome": false
+            },
+            {
+              "homePoint": 233,
+              "awayPoint": 262,
+              "isHome": true
+            },
+            {
+              "homePoint": 233,
+              "awayPoint": 100,
+              "isHome": false
+            },
+            {
+              "homePoint": 100,
+              "awayPoint": 100,
+              "isHome": true
+            },
+            {
+              "homePoint": 100,
+              "awayPoint": 40,
+              "isHome": false
+            },
+            {
+              "homePoint": 0,
+              "awayPoint": 40,
+              "isHome": true
+            }
+          ],
+          "score": {
+            "homeScore": 2,
+            "awayScore": 0,
+            "throwing": 2,
+            "scoring": 1
+          }
+        },
+        {
+          "leg": 3,
+          "points": [
+            {
+              "homePoint": 367,
+              "awayPoint": 501,
+              "isHome": true
+            },
+            {
+              "homePoint": 367,
+              "awayPoint": 361,
+              "isHome": false
+            },
+            {
+              "homePoint": 267,
+              "awayPoint": 361,
+              "isHome": true
+            },
+            {
+              "homePoint": 267,
+              "awayPoint": 284,
+              "isHome": false
+            },
+            {
+              "homePoint": 167,
+              "awayPoint": 284,
+              "isHome": true
+            },
+            {
+              "homePoint": 167,
+              "awayPoint": 184,
+              "isHome": false
+            },
+            {
+              "homePoint": 103,
+              "awayPoint": 184,
+              "isHome": true
+            },
+            {
+              "homePoint": 103,
+              "awayPoint": 103,
+              "isHome": false
+            },
+            {
+              "homePoint": 32,
+              "awayPoint": 103,
+              "isHome": true
+            },
+            {
+              "homePoint": 32,
+              "awayPoint": 12,
+              "isHome": false
+            },
+            {
+              "homePoint": 0,
+              "awayPoint": 12,
+              "isHome": true
+            }
+          ],
+          "score": {
+            "homeScore": 3,
+            "awayScore": 0,
+            "throwing": 1,
+            "scoring": 1
+          }
+        }
+      ],
+      "score": {
+        "homeScore": 2,
+        "awayScore": 0,
+        "scoring": 1
+      }
+    },
+    {
+      "set": 3,
+      "legs": [
+        {
+          "leg": 1,
+          "points": [
+            {
+              "homePoint": 501,
+              "awayPoint": 401,
+              "isHome": false
+            },
+            {
+              "homePoint": 418,
+              "awayPoint": 401,
+              "isHome": true
+            },
+            {
+              "homePoint": 418,
+              "awayPoint": 301,
+              "isHome": false
+            },
+            {
+              "homePoint": 299,
+              "awayPoint": 301,
+              "isHome": true
+            },
+            {
+              "homePoint": 299,
+              "awayPoint": 204,
+              "isHome": false
+            },
+            {
+              "homePoint": 240,
+              "awayPoint": 204,
+              "isHome": true
+            },
+            {
+              "homePoint": 240,
+              "awayPoint": 106,
+              "isHome": false
+            },
+            {
+              "homePoint": 100,
+              "awayPoint": 106,
+              "isHome": true
+            },
+            {
+              "homePoint": 100,
+              "awayPoint": 32,
+              "isHome": false
+            },
+            {
+              "homePoint": 20,
+              "awayPoint": 32,
+              "isHome": true
+            },
+            {
+              "homePoint": 20,
+              "awayPoint": 0,
+              "isHome": false
+            }
+          ],
+          "score": {
+            "homeScore": 0,
+            "awayScore": 1,
+            "throwing": 2,
+            "scoring": 2
+          }
+        },
+        {
+          "leg": 2,
+          "points": [
+            {
+              "homePoint": 366,
+              "awayPoint": 501,
+              "isHome": true
+            }
+          ],
+          "score": {
+            "throwing": 1
+          }
+        }
+      ]
+    }
+  ]
+}

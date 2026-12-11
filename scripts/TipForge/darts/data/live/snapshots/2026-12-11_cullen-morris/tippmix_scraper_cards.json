@@ -1,0 +1,97 @@
+{
+  "url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616",
+  "ok": true,
+  "status": "ok (10 matches)",
+  "matches": [
+    {
+      "home_player": "Hazai",
+      "away_player": "Vendég",
+      "home_odds": 1.21,
+      "away_odds": 4.2,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    },
+    {
+      "home_player": "Több, mint 4,5",
+      "away_player": "Kevesebb, mint 4,5",
+      "home_odds": 1.83,
+      "away_odds": 1.83,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    },
+    {
+      "home_player": "Hazai",
+      "away_player": "Döntetlen",
+      "home_odds": 2.2,
+      "away_odds": 6.0,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    },
+    {
+      "home_player": "Több, mint 8,5",
+      "away_player": "Kevesebb, mint 8,5",
+      "home_odds": 2.05,
+      "away_odds": 1.72,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    },
+    {
+      "home_player": "Több, mint 7,5",
+      "away_player": "Kevesebb, mint 7,5",
+      "home_odds": 1.67,
+      "away_odds": 2.11,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    },
+    {
+      "home_player": "Több, mint 6,5",
+      "away_player": "Kevesebb, mint 6,5",
+      "home_odds": 1.76,
+      "away_odds": 1.98,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    },
+    {
+      "home_player": "Több, mint 9,5",
+      "away_player": "Kevesebb, mint 9,5",
+      "home_odds": 1.9,
+      "away_odds": 1.8,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    },
+    {
+      "home_player": "Több, mint 5,5",
+      "away_player": "Kevesebb, mint 5,5",
+      "home_odds": 1.86,
+      "away_odds": 1.85,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    },
+    {
+      "home_player": "Több, mint 3,5",
+      "away_player": "Kevesebb, mint 3,5",
+      "home_odds": 1.8,
+      "away_odds": 1.91,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    },
+    {
+      "home_player": "Több, mint 10,5",
+      "away_player": "Kevesebb, mint 10,5",
+      "home_odds": 2.06,
+      "away_odds": 1.69,
+      "is_live": false,
+      "match_time_or_status": "",
+      "source_url": "https://www.tippmixpro.hu/hu/fogadas/i/bajnoksag-lokacio/darts/45/vilag/240/pdc-vb-2027/291573949407727616"
+    }
+  ]
+}

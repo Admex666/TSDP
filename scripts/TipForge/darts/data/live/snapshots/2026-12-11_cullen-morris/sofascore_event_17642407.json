@@ -1,0 +1,216 @@
+{
+  "firstToServe": 2,
+  "firstToServeInMatch": 2,
+  "tournament": {
+    "name": "PDC World Championship 26/27",
+    "slug": "pdc-world-championship-2627",
+    "category": {
+      "name": "International",
+      "slug": "international",
+      "sport": {
+        "name": "Darts",
+        "slug": "darts",
+        "id": 22
+      },
+      "priority": 11,
+      "country": {},
+      "id": 104,
+      "flag": "international",
+      "fieldTranslations": {
+        "nameTranslation": {
+          "ar": "دولي",
+          "hi": "अंतर्राष्ट्रीय",
+          "bn": "আন্তর্জাতিক",
+          "ru": "Международные"
+        },
+        "shortNameTranslation": {}
+      }
+    },
+    "uniqueTournament": {
+      "name": "PDC World Championship",
+      "slug": "pdc-world-championship",
+      "primaryColorHex": "#0b395f",
+      "secondaryColorHex": "#3969a0",
+      "category": {
+        "name": "International",
+        "slug": "international",
+        "sport": {
+          "name": "Darts",
+          "slug": "darts",
+          "id": 22
+        },
+        "priority": 11,
+        "country": {},
+        "id": 104,
+        "flag": "international",
+        "fieldTranslations": {
+          "nameTranslation": {
+            "ar": "دولي",
+            "hi": "अंतर्राष्ट्रीय",
+            "bn": "আন্তর্জাতিক",
+            "ru": "Международные"
+          },
+          "shortNameTranslation": {}
+        }
+      },
+      "userCount": 18068,
+      "hasPerformanceGraphFeature": false,
+      "liveActivityEnabled": false,
+      "country": {},
+      "id": 616,
+      "hasEventPlayerStatistics": false,
+      "displayInverseHomeAwayTeams": false,
+      "fieldTranslations": {
+        "nameTranslation": {
+          "ar": "بطولة العالم للسهام المريشة",
+          "bn": "পিডিসি ওয়ার্ল্ড চ্যাম্পিয়নশিপ",
+          "hi": "पीडीसी वर्ल्ड चैंपियनशिप",
+          "ru": "Чемпионат мира PDC"
+        },
+        "shortNameTranslation": {}
+      }
+    },
+    "priority": 0,
+    "id": 211014,
+    "endTimestamp": 1798934400,
+    "startTimestamp": 1796947200
+  },
+  "season": {
+    "name": "PDC World Championship 26/27",
+    "year": "26/27",
+    "editor": false,
+    "id": 85122
+  },
+  "roundInfo": {
+    "round": 64,
+    "name": "Round of 128",
+    "slug": "round-of-128"
+  },
+  "customId": "uuosrBQd",
+  "status": {
+    "code": 20,
+    "type": "inprogress",
+    "description": "Started"
+  },
+  "winnerCode": 1,
+  "homeTeam": {
+    "name": "Joe Cullen",
+    "slug": "cullen-joe",
+    "shortName": "Cullen J.",
+    "gender": "M",
+    "sport": {
+      "name": "Darts",
+      "slug": "darts",
+      "id": 22
+    },
+    "userCount": 1066,
+    "playerTeamInfo": {
+      "id": 19845
+    },
+    "nameCode": "CUL",
+    "disabled": false,
+    "national": false,
+    "type": 1,
+    "country": {
+      "alpha2": "EN",
+      "alpha3": "ENG",
+      "name": "England",
+      "slug": "england"
+    },
+    "id": 35969,
+    "subTeams": [],
+    "teamColors": {
+      "primary": "#fd2f18",
+      "secondary": "#070707",
+      "text": "#070707"
+    },
+    "fieldTranslations": {
+      "nameTranslation": {
+        "ar": "كولين ج.",
+        "ru": "Джо Каллен"
+      },
+      "shortNameTranslation": {
+        "ar": "ك. ج.",
+        "bn": "কুলেন জে.",
+        "hi": "कुलन जे."
+      }
+    }
+  },
+  "awayTeam": {
+    "name": "Tommy Morris",
+    "slug": "morris-tommy",
+    "shortName": "Morris T.",
+    "gender": "M",
+    "sport": {
+      "name": "Darts",
+      "slug": "darts",
+      "id": 22
+    },
+    "userCount": 223,
+    "playerTeamInfo": {
+      "id": 19211
+    },
+    "nameCode": "MTO",
+    "disabled": false,
+    "national": false,
+    "type": 1,
+    "country": {
+      "alpha2": "EN",
+      "alpha3": "ENG",
+      "name": "England",
+      "slug": "england"
+    },
+    "id": 478817,
+    "subTeams": [],
+    "teamColors": {
+      "primary": "#374df5",
+      "secondary": "#374df5",
+      "text": "#ffffff"
+    },
+    "fieldTranslations": {
+      "nameTranslation": {
+        "ar": "موريس، تومي",
+        "bn": "মরিস, টমি",
+        "hi": "मॉरिस, टॉमी",
+        "ru": "Моррис, Т."
+      },
+      "shortNameTranslation": {
+        "ru": "Т. Моррис"
+      }
+    }
+  },
+  "homeScore": {
+    "current": 2,
+    "display": 2,
+    "period1": 3,
+    "period2": 3
+  },
+  "awayScore": {
+    "current": 0,
+    "display": 0,
+    "period1": 2,
+    "period2": 0
+  },
+  "time": {
+    "currentPeriodStartTimestamp": 1797017609
+  },
+  "changes": {
+    "changes": [
+      "homeScore.point",
+      "awayScore.point",
+      "firstToServe"
+    ],
+    "changeTimestamp": 1797018246
+  },
+  "hasGlobalHighlights": true,
+  "crowdsourcingDataDisplayEnabled": false,
+  "id": 17642407,
+  "bestOfSets": 5,
+  "bestOfLegs": 5,
+  "slug": "tommy-morris-joe-cullen",
+  "startTimestamp": 1797016800,
+  "finalResultOnly": false,
+  "feedLocked": false,
+  "cupMatchesInRound": 1,
+  "isEditor": false
+}

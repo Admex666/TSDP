@@ -1,0 +1,24 @@
+{
+  "captured_at_utc": "2026-12-11T19:44:24.611123+00:00",
+  "sofascore_event_id": 17642407,
+  "match": "Joe Cullen vs Tommy Morris",
+  "tournament": "PDC World Championship 26/27",
+  "sets": "2-0",
+  "parser_legs": "3-2",
+  "total_legs_completed": 9,
+  "live_ppr": {
+    "home": 92.77,
+    "away": 89.59
+  },
+  "files": [
+    "evaluator_snapshot.json",
+    "parsed_legs.csv",
+    "parsed_turns.csv",
+    "sofascore_event_17642407.json",
+    "sofascore_live_events.json",
+    "sofascore_point_by_point_17642407.json",
+    "tippmix_page_text.txt",
+    "tippmix_scraper_cards.json"
+  ],
+  "note": "Live match snapshot; state and odds move. Tippmix odds 1.20/4.30 read from page text at capture time."
+}
