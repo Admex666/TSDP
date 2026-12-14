@@ -28,6 +28,11 @@ from live.notifier import (
     dispatch_alerts,
     send_to_telegram,
 )
+from live.paper_trader import (
+    load_paper_bets_summary,
+    record_paper_bets,
+    settle_pending_bets,
+)
 from live.sofascore_live import PHASE_ORDER, SofaScoreEventState, SofaScoreLiveClient
 from live.tippmix_live import TippmixMatchOdds, TippmixScrapeResult, fetch_tippmix_matches
 
@@ -142,6 +147,15 @@ def _run_refresh(
     )
 
     logged_now = append_live_log(evaluated, log_path=LIVE_ODDS_LOG_PATH)
+    try:
+        paper_new = record_paper_bets(evaluated, min_edge=min_edge_frac)
+    except Exception:
+        paper_new = 0
+    try:
+        paper_settled = settle_pending_bets(sofa_client=sofa_client)
+    except Exception:
+        paper_settled = 0
+
     alerts_sent: list[str] = []
     if telegram_enabled:
         alerts_sent = dispatch_alerts(
@@ -161,6 +175,8 @@ def _run_refresh(
         "tm_res": tm_res,
         "evaluated": evaluated,
         "logged_now": logged_now,
+        "paper_new": paper_new,
+        "paper_settled": paper_settled,
         "alerts_sent": alerts_sent,
         "refreshed_at": dt.datetime.now().strftime("%H:%M:%S"),
     }
@@ -264,14 +280,12 @@ def _build_matches_dataframe(
 
 
 def _style_matches_table(df: pd.DataFrame) -> Any:
-    display_cols = [c for c in df.columns if not c.startswith("_")]
-
     def _highlight_row(row: pd.Series) -> list[str]:
         if row.get("_is_value", False):
-            return ["background-color: rgba(16, 185, 129, 0.18); font-weight: 600;" for _ in display_cols]
+            return ["background-color: rgba(16, 185, 129, 0.18); font-weight: 600;" for _ in row.index]
         if row.get("_has_comeback", False):
-            return ["background-color: rgba(245, 158, 11, 0.16);" for _ in display_cols]
-        return ["" for _ in display_cols]
+            return ["background-color: rgba(245, 158, 11, 0.16);" for _ in row.index]
+        return ["" for _ in row.index]
 
     # Apply style using full df for condition, then hide helper columns
     styled = df.style.apply(_highlight_row, axis=1)
@@ -506,6 +520,23 @@ def main() -> None:
         st.plotly_chart(fig, use_container_width=True)
     else:
         st.info("Választható mérkőzés az első sikeres adatlekérés után jelenik meg.")
+
+    # --- Paper Betting & Automatic Settlement ---
+    st.subheader("📝 Paper Betting & Automatikus Kiértékelés")
+    paper_df, paper_summary = load_paper_bets_summary()
+    p_cols = st.columns(5)
+    p_cols[0].metric("Összes bet", paper_summary["total"])
+    p_cols[1].metric(
+        "Nyert / Vesztett / Függőben",
+        f"{paper_summary['won']} / {paper_summary['lost']} / {paper_summary['pending']}",
+    )
+    p_cols[2].metric("Találati arány %", f"{paper_summary['win_rate']:.1f}%")
+    p_cols[3].metric("Összes PnL (egység)", f"{paper_summary['total_pnl']:+.2f}")
+    p_cols[4].metric("ROI %", f"{paper_summary['roi']:+.2f}%")
+    if not paper_df.empty:
+        st.dataframe(paper_df.iloc[::-1], use_container_width=True, hide_index=True)
+    else:
+        st.info("Még nincs rögzített paper bet (`data/live/paper_bets.csv`).")
 
     # --- Recent live_odds_log.csv viewer ---
     st.subheader("📜 Legutóbbi naplózott pillanatképek (utolsó 20 sor)")

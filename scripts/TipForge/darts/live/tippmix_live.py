@@ -72,8 +72,9 @@ def _extract_cards_from_frame(frame: Any, source_url: str) -> list[TippmixMatchO
     js_extract = r"""
     () => {
         const results = [];
-        // Common Altenar / sports2 event row selectors
+        // Altenar / sports2 match containers
         const cardSelectors = [
+            ".EventItem",
             "[class*='EventBox']",
             "[class*='event-row']",
             "[class*='EventRow']",
@@ -97,37 +98,69 @@ def _extract_cards_from_frame(frame: Any, source_url: str) -> list[TippmixMatchO
             });
         }
 
+        const MARKET_LABEL_RE = /^(hazai|vendég|döntetlen|több,\s*mint|kevesebb,\s*mint|over|under|draw|home|away|1|x|2)\b/i;
+        const NON_NAME_RE = /^(\d+([.,]\d+)?|\d{1,2}:\d{2}|\d{1,2}\.\d{2}|élő|live|\d+\.\s*játszma.*|\d+\.\s*leg.*)$/i;
+
         const seen = new Set();
         for (const card of cards) {
             const text = (card.innerText || "").trim();
             if (!text || text.length < 6) continue;
 
-            // Extract competitor names
+            // Extract competitor names (flatten multi-line wrappers and deduplicate)
             const nameEls = card.querySelectorAll(
-                "[class*='Competitor'], [class*='competitor'], [class*='Participant'], [class*='participant'], [class*='team'], [class*='Team']"
+                "[class*='Competitor'], [class*='competitor'], [class*='Participant'], [class*='participant'], [class*='team'], [class*='Team'], [class*='Player'], [class*='player']"
             );
-            let names = Array.from(nameEls)
-                .map(e => (e.innerText || "").trim())
-                .filter(Boolean);
+            const rawNames = Array.from(nameEls)
+                .flatMap(e => (e.innerText || "").split("\n"))
+                .map(n => n.trim())
+                .filter(n => n && !MARKET_LABEL_RE.test(n) && !NON_NAME_RE.test(n));
+            let names = Array.from(new Set(rawNames));
 
-            // Extract decimal odds from buttons or odd spans
-            const oddEls = card.querySelectorAll(
-                "button, [class*='Odd'], [class*='odd'], [class*='Price'], [class*='price']"
-            );
-            const odds = [];
-            for (const o of oddEls) {
-                const t = (o.innerText || "").trim().replace(",", ".");
-                const m = t.match(/^\d+\.\d{1,3}$/);
-                if (m) {
-                    odds.push(parseFloat(m[0]));
+            if (names.length < 2) {
+                // Exclude odds group text so market labels never leak into player names
+                const clone = card.cloneNode(true);
+                clone.querySelectorAll("[class*='OddsGroup'], [class*='ButtonsGroup'], button, [role='button']").forEach(el => el.remove());
+                const lines = (clone.innerText || "").split("\n").map(l => l.trim()).filter(Boolean);
+                const candidateNames = lines.filter(l => l.length >= 3 && !MARKET_LABEL_RE.test(l) && !NON_NAME_RE.test(l));
+                if (candidateNames.length >= 2) {
+                    names = candidateNames.slice(0, 2);
                 }
             }
 
-            if (names.length < 2) {
-                const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
-                const candidateNames = lines.filter(l => !/^\d+([.,]\d+)?$/.test(l) && l.length >= 3 && !/^\d{1,2}:\d{2}$/.test(l));
-                if (candidateNames.length >= 2) {
-                    names = candidateNames.slice(0, 2);
+            // Extract Head-to-Head / Match Winner (1-2) odds:
+            // Prefer a 2-column ButtonsGroup whose buttons are not Over/Under or Draw
+            let odds = [];
+            const btnGroups = Array.from(card.querySelectorAll("[class*='ButtonsGroup']"));
+            for (const grp of btnGroups) {
+                const btns = Array.from(grp.querySelectorAll("button, [role='button']"));
+                if (btns.length !== 2) continue;
+                const grpText = (grp.innerText || "").toLowerCase();
+                if (grpText.includes("több, mint") || grpText.includes("kevesebb, mint") || grpText.includes("döntetlen")) {
+                    continue;
+                }
+                const parsed = [];
+                for (const b of btns) {
+                    const m = (b.innerText || "").replace(",", ".").match(/\b(\d+\.\d{1,3})\b/);
+                    if (m) parsed.push(parseFloat(m[1]));
+                }
+                if (parsed.length === 2) {
+                    odds = parsed;
+                    break;
+                }
+            }
+
+            // Fallback odds extraction if no 2-column ButtonsGroup matched
+            if (odds.length < 2) {
+                const oddEls = card.querySelectorAll(
+                    "button, [class*='Odd'], [class*='odd'], [class*='Price'], [class*='price']"
+                );
+                for (const o of oddEls) {
+                    const oText = (o.innerText || "").trim();
+                    if (/^(több|kevesebb|döntetlen)/i.test(oText)) continue;
+                    const m = oText.replace(",", ".").match(/\b(\d+\.\d{1,3})\b/);
+                    if (m) {
+                        odds.push(parseFloat(m[1]));
+                    }
                 }
             }
 
@@ -139,7 +172,7 @@ def _extract_cards_from_frame(frame: Any, source_url: str) -> list[TippmixMatchO
                 seen.add(key);
 
                 const lower = text.toLowerCase();
-                const isLive = lower.includes("élő") || lower.includes("live") || lower.includes("set") || lower.includes("leg");
+                const isLive = card.classList.contains("EventItem--isLive") || lower.includes("élő") || lower.includes("live") || lower.includes("játszma") || lower.includes("leg");
                 const timeMatch = text.match(/\b(\d{1,2}:\d{2}|Ma\s+\d{1,2}:\d{2}|Holnap\s+\d{1,2}:\d{2}|Élő)\b/i);
                 results.push({
                     home_player: home,
@@ -188,7 +221,7 @@ def fetch_tippmix_matches(
     except Exception as exc:
         return TippmixScrapeResult(matches=[], ok=False, status=f"Playwright import unavailable: {exc}")
 
-    try:
+    def _run_scrape() -> TippmixScrapeResult:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=headless)
             context = browser.new_context(
@@ -226,5 +259,48 @@ def fetch_tippmix_matches(
 
             status = f"ok ({len(matches)} matches)" if matches else "ok (0 matches found on page)"
             return TippmixScrapeResult(matches=matches, ok=True, status=status)
+
+    try:
+        import asyncio
+        from concurrent.futures import ThreadPoolExecutor
+        import json
+        import subprocess
+        import sys
+
+        if sys.platform == "win32" and isinstance(
+            asyncio.get_event_loop_policy(),
+            getattr(asyncio, "WindowsSelectorEventLoopPolicy", type(None)),
+        ):
+            proc = subprocess.run(
+                [sys.executable, "-m", "live.tippmix_live", url, "1" if headless else "0", str(timeout_ms)],
+                capture_output=True,
+                text=True,
+                timeout=max(30, timeout_ms // 1000 + 25),
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                payload = json.loads(proc.stdout.strip().splitlines()[-1])
+                matches = [TippmixMatchOdds(**m) for m in payload.get("matches", [])]
+                return TippmixScrapeResult(
+                    matches=matches,
+                    ok=bool(payload.get("ok", True)),
+                    status=str(payload.get("status", "ok")),
+                )
+            err = (proc.stderr or proc.stdout or "").strip()
+            return TippmixScrapeResult(matches=[], ok=False, status=f"TippmixPro scrape error: {err[:200]}")
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            return pool.submit(_run_scrape).result()
     except Exception as exc:
         return TippmixScrapeResult(matches=[], ok=False, status=f"TippmixPro scrape error: {exc}")
+
+
+if __name__ == "__main__":
+    from dataclasses import asdict
+    import json
+    import sys
+
+    _url = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_TIPPMIX_DARTS_URL
+    _headless = (sys.argv[2] == "1") if len(sys.argv) > 2 else True
+    _timeout = int(sys.argv[3]) if len(sys.argv) > 3 else 20000
+    _res = fetch_tippmix_matches(url=_url, headless=_headless, timeout_ms=_timeout)
+    print(json.dumps({"ok": _res.ok, "status": _res.status, "matches": [asdict(m) for m in _res.matches]}))
