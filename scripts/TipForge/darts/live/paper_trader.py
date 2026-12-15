@@ -8,7 +8,7 @@ from typing import Any
 
 import pandas as pd
 
-from live.evaluator import LIVE_DATA_DIR, EvaluatedMatch
+from live.evaluator import LIVE_DATA_DIR, EvaluatedMatch, _names_match
 from live.sofascore_live import SofaScoreLiveClient
 
 PAPER_BETS_PATH: Path = LIVE_DATA_DIR / "paper_bets.csv"
@@ -31,7 +31,7 @@ PAPER_BET_COLUMNS: list[str] = [
     "settled_at",
 ]
 
-_SOFASCORE_API_BASE = "https://api.sofascore.com/api/v1"
+_SOFASCORE_API_BASE = "https://www.sofascore.com/api/v1"
 
 
 def _norm_name(name: Any) -> str:
@@ -155,7 +155,7 @@ def settle_pending_bets(
         return 0
 
     try:
-        df = pd.read_csv(path)
+        df = pd.read_csv(path, dtype={"winner_side": object, "settled_at": object})
     except Exception:
         return 0
 
@@ -169,12 +169,14 @@ def settle_pending_bets(
     client = sofa_client or SofaScoreLiveClient()
     finished_by_id: dict[int, str] = {}
     finished_by_players: dict[tuple[str, str], str] = {}
+    finished_events: list[tuple[int, str, str, str]] = []
 
     def _register_event(ev: dict[str, Any]) -> None:
         parsed = _extract_finished_event(ev)
         if parsed is None:
             return
         ev_id, home_name, away_name, winner_side = parsed
+        finished_events.append(parsed)
         if ev_id > 0:
             finished_by_id[ev_id] = winner_side
         if home_name and away_name:
@@ -194,11 +196,30 @@ def settle_pending_bets(
         except Exception:
             continue
 
-    # 2. Query live and scheduled events (today & yesterday UTC) for name-based or batch matching
+    # 2. Query live events, extract active (uniqueTournament.id, season.id) pairs,
+    #    and query their recent finished events (events/last/0).
+    tournament_seasons: set[tuple[int, int]] = {(616, 85122)}
+    try:
+        live_data = client._get_json(f"{_SOFASCORE_API_BASE}/sport/darts/events/live", allow_404=True)
+        live_events = live_data.get("events", []) if isinstance(live_data, dict) else []
+        for ev in live_events:
+            _register_event(ev)
+            if isinstance(ev, dict):
+                ut_id = _safe_int(ev.get("uniqueTournament", {}).get("id"), 0)
+                if ut_id == 0:
+                    ut_id = _safe_int(ev.get("tournament", {}).get("uniqueTournament", {}).get("id"), 0)
+                season_id = _safe_int(ev.get("season", {}).get("id"), 0)
+                if ut_id > 0 and season_id > 0:
+                    tournament_seasons.add((ut_id, season_id))
+    except Exception:
+        pass
+
     today_utc = dt.datetime.now(dt.timezone.utc).date()
     yesterday_utc = today_utc - dt.timedelta(days=1)
     urls = [
-        f"{_SOFASCORE_API_BASE}/sport/darts/events/live",
+        f"{_SOFASCORE_API_BASE}/unique-tournament/{ut_id}/season/{season_id}/events/last/0"
+        for ut_id, season_id in sorted(tournament_seasons)
+    ] + [
         f"{_SOFASCORE_API_BASE}/sport/darts/scheduled-events/{today_utc.isoformat()}",
         f"{_SOFASCORE_API_BASE}/sport/darts/scheduled-events/{yesterday_utc.isoformat()}",
     ]
@@ -211,7 +232,7 @@ def settle_pending_bets(
         except Exception:
             continue
 
-    if not finished_by_id and not finished_by_players:
+    if not finished_by_id and not finished_by_players and not finished_events:
         return 0
 
     settled_count = 0
@@ -227,6 +248,11 @@ def settle_pending_bets(
             winner_side = finished_by_id[ev_id]
         elif (home_name, away_name) in finished_by_players:
             winner_side = finished_by_players[(home_name, away_name)]
+        else:
+            for _, f_home, f_away, f_winner in finished_events:
+                if _names_match(home_name, f_home) and _names_match(away_name, f_away):
+                    winner_side = f_winner
+                    break
 
         if winner_side is None:
             continue

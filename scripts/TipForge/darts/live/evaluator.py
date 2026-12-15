@@ -73,6 +73,11 @@ def _names_match(name_a: str, name_b: str) -> bool:
     # Initial + surname match ("L Littler" vs "Luke Littler")
     if ta[-1] == tb[-1] and len(ta[0]) >= 1 and len(tb[0]) >= 1 and ta[0][0] == tb[0][0]:
         return True
+    # Surname + initial match ("Kist C." vs "Christian Kist")
+    for short, other in ((ta, tb), (tb, ta)):
+        if len(short) == 2 and len(short[1]) == 1 and len(other) >= 2:
+            if short[0] == other[-1] and short[1] == other[0][0]:
+                return True
     return False
 
 

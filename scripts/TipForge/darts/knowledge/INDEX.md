@@ -26,6 +26,7 @@ Reusable operational insights, debugging solutions, and edge-case recoveries.
 - `001_scraper_dom_and_endpoint_findings.md` — OddsPortal Next.js DOM, DartConnect endpoints & name matching.
 - `002_full_dataset_and_modeling_findings.md` — Playwright/asyncio separation, 10+ match cold-start effect, WDF vs PDC prior split, phase stability & in-play comeback lift.
 - `003_live_pipeline_defects_and_snapshots.md` — Verified live-pipeline backlog (model-cache key, surname priors, per-set leg counts, Tippmix card parsing) + saved Cullen–Morris snapshot fixtures under `data/live/snapshots/`.
+- `004_live_scraping_and_paper_settlement.md` — TippmixPro `.EventItem` & Windows subprocess Playwright isolation, SofaScore `www.sofascore.com` + `events/last/0` settlement, `"Kist C."` name matching, and paper-betting cold-start observations.
 
 ### 5. Context Layer (`context/`)
 High-level overview and terminology.
