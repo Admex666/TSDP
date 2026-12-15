@@ -1,0 +1,473 @@
+[
+  {
+    "expected_goal": {
+      "value": 0.3645341694355011,
+      "scoring_attempt": {
+        "character_id": "eefe12b9-b6ed-5e46-bd7f-a0c070552afe",
+        "scoring_attempt_variation": "SCORING_ATTEMPT_VARIATION_STANDARD",
+        "scoring_attempt_type": "SCORING_ATTEMPT_TYPE_NORMAL_POWER_SHOT",
+        "user_id": "3415d437-5f5e-44ae-a8ae-7cbb9fcbce2f",
+        "team": "TEAM_HOME",
+        "game_clock": 5.950000286102295,
+        "power": 11.959213256835938,
+        "aim": null,
+        "server_tick": 3280,
+        "scoring_attempt_location": {
+          "x": 0.930419921875,
+          "y": 0.68804931640625,
+          "z": null
+        },
+        "scoring_attempt_target_location": {
+          "x": 1,
+          "y": 0.5441131591796875,
+          "z": 0.01025390625
+        },
+        "left_stick_position": {
+          "x": 0.888454020023346,
+          "y": -0.4579256474971771
+        },
+        "match_state": "MATCH_STATE_OPEN_PLAY",
+        "match": {
+          "match_id": "065ca1cf-f1d2-46c0-b669-7ede64e99bca",
+          "game_session_id": "7fd9ce68-b1c4-4a5f-b175-b713c78063a9"
+        },
+        "metadata": {
+          "event_id": "4d6337c0-89b1-4598-a5a3-62df202a2132",
+          "channel": "prod",
+          "game_format": "GAME_FORMAT_ONE_VS_ONE",
+          "game_mode": "GAME_MODE_KNOCKOUT",
+          "cluster_id": "gcp-prod-euw3-game-g001",
+          "cluster_display_name": "Europe - Frankfurt - G001",
+          "timestamp": {
+            "seconds": 1797009744,
+            "nanos": 759406101
+          }
+        }
+      }
+    }
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": {
+      "value": 0.7304349541664124,
+      "scoring_attempt": {
+        "character_id": "86633dd9-b2c4-572d-bf2f-e168ccbf17ed",
+        "scoring_attempt_variation": "SCORING_ATTEMPT_VARIATION_STANDARD",
+        "scoring_attempt_type": "SCORING_ATTEMPT_TYPE_NORMAL_POWER_SHOT",
+        "user_id": "3415d437-5f5e-44ae-a8ae-7cbb9fcbce2f",
+        "team": "TEAM_HOME",
+        "game_clock": 13.766667366027832,
+        "power": 9.487777709960938,
+        "aim": null,
+        "server_tick": 6458,
+        "scoring_attempt_location": {
+          "x": 0.867218017578125,
+          "y": 0.5074310302734375,
+          "z": null
+        },
+        "scoring_attempt_target_location": {
+          "x": 1,
+          "y": 0.4558868408203125,
+          "z": 0.004150390625
+        },
+        "left_stick_position": {
+          "x": 0.9452054500579834,
+          "y": -0.32485324144363403
+        },
+        "match_state": "MATCH_STATE_OPEN_PLAY",
+        "match": {
+          "match_id": "065ca1cf-f1d2-46c0-b669-7ede64e99bca",
+          "game_session_id": "7fd9ce68-b1c4-4a5f-b175-b713c78063a9"
+        },
+        "metadata": {
+          "event_id": "25aa1e42-5dcc-49a4-a71e-5a38fc31b2b7",
+          "channel": "prod",
+          "game_format": "GAME_FORMAT_ONE_VS_ONE",
+          "game_mode": "GAME_MODE_KNOCKOUT",
+          "cluster_id": "gcp-prod-euw3-game-g001",
+          "cluster_display_name": "Europe - Frankfurt - G001",
+          "timestamp": {
+            "seconds": 1797009797,
+            "nanos": 726041670
+          }
+        }
+      }
+    }
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": {
+      "value": 0.7167717218399048,
+      "scoring_attempt": {
+        "character_id": "a38c865a-d371-5365-8faa-52664af91164",
+        "scoring_attempt_variation": "SCORING_ATTEMPT_VARIATION_STANDARD",
+        "scoring_attempt_type": "SCORING_ATTEMPT_TYPE_NORMAL_POWER_SHOT",
+        "user_id": "c2f22bf2-6dcb-4ac5-b9cc-b7cd2594ab21",
+        "team": "TEAM_AWAY",
+        "game_clock": 16.55000114440918,
+        "power": 13.15185546875,
+        "aim": null,
+        "server_tick": 7895,
+        "scoring_attempt_location": {
+          "x": 0.131195068359375,
+          "y": 0.5160369873046875,
+          "z": null
+        },
+        "scoring_attempt_target_location": {
+          "x": null,
+          "y": 0.5441131591796875,
+          "z": 0.01513671875
+        },
+        "left_stick_position": {
+          "x": -0.8825831413269043,
+          "y": 0.4716242551803589
+        },
+        "match_state": "MATCH_STATE_OPEN_PLAY",
+        "match": {
+          "match_id": "065ca1cf-f1d2-46c0-b669-7ede64e99bca",
+          "game_session_id": "7fd9ce68-b1c4-4a5f-b175-b713c78063a9"
+        },
+        "metadata": {
+          "event_id": "8432d8f3-c300-4bea-9439-fac5126fb4bc",
+          "channel": "prod",
+          "game_format": "GAME_FORMAT_ONE_VS_ONE",
+          "game_mode": "GAME_MODE_KNOCKOUT",
+          "cluster_id": "gcp-prod-euw3-game-g001",
+          "cluster_display_name": "Europe - Frankfurt - G001",
+          "timestamp": {
+            "seconds": 1797009821,
+            "nanos": 676032694
+          }
+        }
+      }
+    }
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": {
+      "value": 0.32322341203689575,
+      "scoring_attempt": {
+        "character_id": "86633dd9-b2c4-572d-bf2f-e168ccbf17ed",
+        "scoring_attempt_variation": "SCORING_ATTEMPT_VARIATION_STANDARD",
+        "scoring_attempt_type": "SCORING_ATTEMPT_TYPE_NORMAL_POWER_SHOT",
+        "user_id": "3415d437-5f5e-44ae-a8ae-7cbb9fcbce2f",
+        "team": "TEAM_HOME",
+        "game_clock": 25.100000381469727,
+        "power": 13.726730346679688,
+        "aim": null,
+        "server_tick": 11131,
+        "scoring_attempt_location": {
+          "x": 0.965576171875,
+          "y": 0.637054443359375,
+          "z": null
+        },
+        "scoring_attempt_target_location": {
+          "x": 1,
+          "y": 0.5441131591796875,
+          "z": 0.0200347900390625
+        },
+        "left_stick_position": {
+          "x": 0.7377690672874451,
+          "y": -0.675146758556366
+        },
+        "match_state": "MATCH_STATE_OPEN_PLAY",
+        "match": {
+          "match_id": "065ca1cf-f1d2-46c0-b669-7ede64e99bca",
+          "game_session_id": "7fd9ce68-b1c4-4a5f-b175-b713c78063a9"
+        },
+        "metadata": {
+          "event_id": "0b50b35f-57f7-405f-91fa-a8169b0119b3",
+          "channel": "prod",
+          "game_format": "GAME_FORMAT_ONE_VS_ONE",
+          "game_mode": "GAME_MODE_KNOCKOUT",
+          "cluster_id": "gcp-prod-euw3-game-g001",
+          "cluster_display_name": "Europe - Frankfurt - G001",
+          "timestamp": {
+            "seconds": 1797009875,
+            "nanos": 609344437
+          }
+        }
+      }
+    }
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": {
+      "value": 0.7728233337402344,
+      "scoring_attempt": {
+        "character_id": "eefe12b9-b6ed-5e46-bd7f-a0c070552afe",
+        "scoring_attempt_variation": "SCORING_ATTEMPT_VARIATION_STANDARD",
+        "scoring_attempt_type": "SCORING_ATTEMPT_TYPE_DRIVEN_SHOT",
+        "user_id": "3415d437-5f5e-44ae-a8ae-7cbb9fcbce2f",
+        "team": "TEAM_HOME",
+        "game_clock": 44.51667022705078,
+        "power": 12.919845581054688,
+        "aim": null,
+        "server_tick": 18043,
+        "scoring_attempt_location": {
+          "x": 0.8890838623046875,
+          "y": 0.581024169921875,
+          "z": null
+        },
+        "scoring_attempt_target_location": {
+          "x": 1,
+          "y": 0.4558868408203125,
+          "z": 0.0023193359375
+        },
+        "left_stick_position": {
+          "x": 0.7436399459838867,
+          "y": -0.6673189997673035
+        },
+        "match_state": "MATCH_STATE_OPEN_PLAY",
+        "match": {
+          "match_id": "065ca1cf-f1d2-46c0-b669-7ede64e99bca",
+          "game_session_id": "7fd9ce68-b1c4-4a5f-b175-b713c78063a9"
+        },
+        "metadata": {
+          "event_id": "e30ca191-e930-462b-af80-f2cc0a2066cc",
+          "channel": "prod",
+          "game_format": "GAME_FORMAT_ONE_VS_ONE",
+          "game_mode": "GAME_MODE_KNOCKOUT",
+          "cluster_id": "gcp-prod-euw3-game-g001",
+          "cluster_display_name": "Europe - Frankfurt - G001",
+          "timestamp": {
+            "seconds": 1797009990,
+            "nanos": 809481387
+          }
+        }
+      }
+    }
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": {
+      "value": 0.25692859292030334,
+      "scoring_attempt": {
+        "character_id": "86633dd9-b2c4-572d-bf2f-e168ccbf17ed",
+        "scoring_attempt_variation": "SCORING_ATTEMPT_VARIATION_STANDARD",
+        "scoring_attempt_type": "SCORING_ATTEMPT_TYPE_NORMAL_POWER_SHOT",
+        "user_id": "3415d437-5f5e-44ae-a8ae-7cbb9fcbce2f",
+        "team": "TEAM_HOME",
+        "game_clock": 49.900001525878906,
+        "power": 11.91912841796875,
+        "aim": null,
+        "server_tick": 21935,
+        "scoring_attempt_location": {
+          "x": 0.0734100341796875,
+          "y": 0.6245574951171875,
+          "z": null
+        },
+        "scoring_attempt_target_location": {
+          "x": null,
+          "y": 0.4558868408203125,
+          "z": 0.013916015625
+        },
+        "left_stick_position": {
+          "x": -0.10958904027938843,
+          "y": -0.9941291809082031
+        },
+        "match_state": "MATCH_STATE_OPEN_PLAY",
+        "match": {
+          "match_id": "065ca1cf-f1d2-46c0-b669-7ede64e99bca",
+          "game_session_id": "7fd9ce68-b1c4-4a5f-b175-b713c78063a9"
+        },
+        "metadata": {
+          "event_id": "1ed0b8d8-cca8-4ab6-8fed-4fed1891a99a",
+          "channel": "prod",
+          "game_format": "GAME_FORMAT_ONE_VS_ONE",
+          "game_mode": "GAME_MODE_KNOCKOUT",
+          "cluster_id": "gcp-prod-euw3-game-g001",
+          "cluster_display_name": "Europe - Frankfurt - G001",
+          "timestamp": {
+            "seconds": 1797010055,
+            "nanos": 675945814
+          }
+        }
+      }
+    }
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": {
+      "value": 0.30619844794273376,
+      "scoring_attempt": {
+        "character_id": "86633dd9-b2c4-572d-bf2f-e168ccbf17ed",
+        "scoring_attempt_variation": "SCORING_ATTEMPT_VARIATION_STANDARD",
+        "scoring_attempt_type": "SCORING_ATTEMPT_TYPE_NORMAL_POWER_SHOT",
+        "user_id": "3415d437-5f5e-44ae-a8ae-7cbb9fcbce2f",
+        "team": "TEAM_HOME",
+        "game_clock": 52.18333435058594,
+        "power": 10.270675659179688,
+        "aim": null,
+        "server_tick": 23102,
+        "scoring_attempt_location": {
+          "x": 0.12030029296875,
+          "y": 0.5945281982421875,
+          "z": null
+        },
+        "scoring_attempt_target_location": {
+          "x": null,
+          "y": 0.5441131591796875,
+          "z": 0.0078125
+        },
+        "left_stick_position": {
+          "x": -0.976516604423523,
+          "y": -0.2152641862630844
+        },
+        "match_state": "MATCH_STATE_OPEN_PLAY",
+        "match": {
+          "match_id": "065ca1cf-f1d2-46c0-b669-7ede64e99bca",
+          "game_session_id": "7fd9ce68-b1c4-4a5f-b175-b713c78063a9"
+        },
+        "metadata": {
+          "event_id": "bf0c26b1-c0f6-4e9b-b700-2b2f8e567e53",
+          "channel": "prod",
+          "game_format": "GAME_FORMAT_ONE_VS_ONE",
+          "game_mode": "GAME_MODE_KNOCKOUT",
+          "cluster_id": "gcp-prod-euw3-game-g001",
+          "cluster_display_name": "Europe - Frankfurt - G001",
+          "timestamp": {
+            "seconds": 1797010075,
+            "nanos": 126115411
+          }
+        }
+      }
+    }
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": {
+      "value": 0.5065277218818665,
+      "scoring_attempt": {
+        "character_id": "85dbbc69-c3db-51be-b03f-c8b6bfcc173d",
+        "scoring_attempt_variation": "SCORING_ATTEMPT_VARIATION_STANDARD",
+        "scoring_attempt_type": "SCORING_ATTEMPT_TYPE_NORMAL_POWER_SHOT",
+        "user_id": "c2f22bf2-6dcb-4ac5-b9cc-b7cd2594ab21",
+        "team": "TEAM_AWAY",
+        "game_clock": 71.03334045410156,
+        "power": 14.202545166015625,
+        "aim": null,
+        "server_tick": 29984,
+        "scoring_attempt_location": {
+          "x": 0.855865478515625,
+          "y": 0.440521240234375,
+          "z": null
+        },
+        "scoring_attempt_target_location": {
+          "x": 1,
+          "y": 0.4558868408203125,
+          "z": 0.0200347900390625
+        },
+        "left_stick_position": {
+          "x": 0.60665363073349,
+          "y": -0.2954990267753601
+        },
+        "match_state": "MATCH_STATE_OPEN_PLAY",
+        "match": {
+          "match_id": "065ca1cf-f1d2-46c0-b669-7ede64e99bca",
+          "game_session_id": "7fd9ce68-b1c4-4a5f-b175-b713c78063a9"
+        },
+        "metadata": {
+          "event_id": "25ea444b-ff9c-4072-8215-eacf1485c119",
+          "channel": "prod",
+          "game_format": "GAME_FORMAT_ONE_VS_ONE",
+          "game_mode": "GAME_MODE_KNOCKOUT",
+          "cluster_id": "gcp-prod-euw3-game-g001",
+          "cluster_display_name": "Europe - Frankfurt - G001",
+          "timestamp": {
+            "seconds": 1797010189,
+            "nanos": 826018097
+          }
+        }
+      }
+    }
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": null
+  },
+  {
+    "expected_goal": {
+      "value": 0.06391078233718872,
+      "scoring_attempt": {
+        "character_id": "86633dd9-b2c4-572d-bf2f-e168ccbf17ed",
+        "scoring_attempt_variation": "SCORING_ATTEMPT_VARIATION_STANDARD",
+        "scoring_attempt_type": "SCORING_ATTEMPT_TYPE_FINESSE_SHOT",
+        "user_id": "3415d437-5f5e-44ae-a8ae-7cbb9fcbce2f",
+        "team": "TEAM_HOME",
+        "game_clock": 86.00000762939453,
+        "power": 12.51568603515625,
+        "aim": null,
+        "server_tick": 35252,
+        "scoring_attempt_location": {
+          "x": 0.21417236328125,
+          "y": 0.5904083251953125,
+          "z": null
+        },
+        "scoring_attempt_target_location": {
+          "x": null,
+          "y": 0.4558868408203125,
+          "z": 0.0480194091796875
+        },
+        "left_stick_position": {
+          "x": -0.6966732144355774,
+          "y": -0.718199610710144
+        },
+        "match_state": "MATCH_STATE_OPEN_PLAY",
+        "match": {
+          "match_id": "065ca1cf-f1d2-46c0-b669-7ede64e99bca",
+          "game_session_id": "7fd9ce68-b1c4-4a5f-b175-b713c78063a9"
+        },
+        "metadata": {
+          "event_id": "99e9b9f1-4e04-496e-914c-34e26059912f",
+          "channel": "prod",
+          "game_format": "GAME_FORMAT_ONE_VS_ONE",
+          "game_mode": "GAME_MODE_KNOCKOUT",
+          "cluster_id": "gcp-prod-euw3-game-g001",
+          "cluster_display_name": "Europe - Frankfurt - G001",
+          "timestamp": {
+            "seconds": 1797010277,
+            "nanos": 626050853
+          }
+        }
+      }
+    }
+  }
+]

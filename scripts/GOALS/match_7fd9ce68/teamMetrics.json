@@ -1,0 +1,575 @@
+{
+  "home": {
+    "possession": {
+      "seconds": 2789.001338005066,
+      "pct": 53.74833679199219
+    },
+    "passing_network": {
+      "nodes": {
+        "e7c017eb-2643-5548-a584-ede5a70f2519": {
+          "x": 0.5511856079101562,
+          "y": 0.5663986206054688,
+          "involvement": 37
+        },
+        "032318fd-ec53-5a11-9e70-4e8bd7290082": {
+          "x": 0.21160888671875,
+          "y": 0.6208114624023438,
+          "involvement": 7
+        },
+        "86633dd9-b2c4-572d-bf2f-e168ccbf17ed": {
+          "x": 0.5766448974609375,
+          "y": 0.43738555908203125,
+          "involvement": 23
+        },
+        "93c09751-152e-5e42-aa06-e92be8ae50f8": {
+          "x": 0.3069000244140625,
+          "y": 0.232940673828125,
+          "involvement": 14
+        },
+        "dc7608e1-c1fb-5024-b50b-7b20622ddcd3": {
+          "x": 0.37884521484375,
+          "y": 0.4593048095703125,
+          "involvement": 5
+        },
+        "eefe12b9-b6ed-5e46-bd7f-a0c070552afe": {
+          "x": 0.738189697265625,
+          "y": 0.64678955078125,
+          "involvement": 23
+        },
+        "186a0455-b473-5a83-a127-ad3ee4bbb5dd": {
+          "x": 0.3156585693359375,
+          "y": 0.439422607421875,
+          "involvement": 16
+        },
+        "5696f5d2-e445-5a97-9e75-a09f3876e28e": {
+          "x": 0.42491912841796875,
+          "y": 0.7251510620117188,
+          "involvement": 25
+        },
+        "5705a2e3-bea1-5119-8f5c-4dc485128867": {
+          "x": 0.07208251953125,
+          "y": 0.473602294921875,
+          "involvement": 8
+        },
+        "a53a3af8-85b2-5b0c-8bac-80490fe2d7b4": {
+          "x": 0.47965240478515625,
+          "y": 0.9013214111328125,
+          "involvement": 16
+        },
+        "d294057e-ad6b-5157-927a-871e3246d517": {
+          "x": 0.499053955078125,
+          "y": 0.32752227783203125,
+          "involvement": 20
+        }
+      },
+      "edges": [
+        {
+          "from_character_id": "d294057e-ad6b-5157-927a-871e3246d517",
+          "to_character_id": "86633dd9-b2c4-572d-bf2f-e168ccbf17ed",
+          "count": 3
+        },
+        {
+          "from_character_id": "5696f5d2-e445-5a97-9e75-a09f3876e28e",
+          "to_character_id": "a53a3af8-85b2-5b0c-8bac-80490fe2d7b4",
+          "count": 3
+        },
+        {
+          "from_character_id": "5696f5d2-e445-5a97-9e75-a09f3876e28e",
+          "to_character_id": "e7c017eb-2643-5548-a584-ede5a70f2519",
+          "count": 3
+        },
+        {
+          "from_character_id": "5696f5d2-e445-5a97-9e75-a09f3876e28e",
+          "to_character_id": "eefe12b9-b6ed-5e46-bd7f-a0c070552afe",
+          "count": 4
+        },
+        {
+          "from_character_id": "86633dd9-b2c4-572d-bf2f-e168ccbf17ed",
+          "to_character_id": "e7c017eb-2643-5548-a584-ede5a70f2519",
+          "count": 4
+        },
+        {
+          "from_character_id": "e7c017eb-2643-5548-a584-ede5a70f2519",
+          "to_character_id": "5696f5d2-e445-5a97-9e75-a09f3876e28e",
+          "count": 4
+        },
+        {
+          "from_character_id": "86633dd9-b2c4-572d-bf2f-e168ccbf17ed",
+          "to_character_id": "eefe12b9-b6ed-5e46-bd7f-a0c070552afe",
+          "count": 3
+        },
+        {
+          "from_character_id": "93c09751-152e-5e42-aa06-e92be8ae50f8",
+          "to_character_id": "d294057e-ad6b-5157-927a-871e3246d517",
+          "count": 4
+        },
+        {
+          "from_character_id": "a53a3af8-85b2-5b0c-8bac-80490fe2d7b4",
+          "to_character_id": "5696f5d2-e445-5a97-9e75-a09f3876e28e",
+          "count": 6
+        },
+        {
+          "from_character_id": "e7c017eb-2643-5548-a584-ede5a70f2519",
+          "to_character_id": "86633dd9-b2c4-572d-bf2f-e168ccbf17ed",
+          "count": 5
+        },
+        {
+          "from_character_id": "e7c017eb-2643-5548-a584-ede5a70f2519",
+          "to_character_id": "eefe12b9-b6ed-5e46-bd7f-a0c070552afe",
+          "count": 7
+        },
+        {
+          "from_character_id": "93c09751-152e-5e42-aa06-e92be8ae50f8",
+          "to_character_id": "186a0455-b473-5a83-a127-ad3ee4bbb5dd",
+          "count": 3
+        },
+        {
+          "from_character_id": "d294057e-ad6b-5157-927a-871e3246d517",
+          "to_character_id": "e7c017eb-2643-5548-a584-ede5a70f2519",
+          "count": 3
+        },
+        {
+          "from_character_id": "eefe12b9-b6ed-5e46-bd7f-a0c070552afe",
+          "to_character_id": "e7c017eb-2643-5548-a584-ede5a70f2519",
+          "count": 3
+        }
+      ],
+      "metrics": {
+        "pass_completion_pct": 87.38739013671875,
+        "verticality_pct": 47.58384323120117,
+        "avg_link_length": 20.26023292541504
+      }
+    },
+    "shooting": {
+      "shots_total": 7,
+      "shots_on_target": 6,
+      "shots_off_target": 1,
+      "shots_inside_box": 6,
+      "shots_outside_box": 1,
+      "shots_blocked": null,
+      "shots_hit_woodwork": null,
+      "big_chances": 5,
+      "big_chances_scored": 5,
+      "expected_goals": 2.8180536925792694,
+      "expected_goals_on_target": 2.59780053794384,
+      "shots_power": 5,
+      "expected_goals_power": 1.9813195765018463,
+      "expected_goals_on_target_power": 1.6777558773756027,
+      "shots_driven": 1,
+      "expected_goals_driven": 0.7728233337402344,
+      "expected_goals_on_target_driven": 0.9200446605682373,
+      "shots_finesse": 1,
+      "expected_goals_finesse": 0.06391078233718872,
+      "expected_goals_on_target_finesse": null,
+      "shots_chip": null,
+      "expected_goals_chip": null,
+      "expected_goals_on_target_chip": null,
+      "shot_creating_actions": 12,
+      "goal_creating_actions": 12
+    },
+    "passing": {
+      "passes_attempted": 111,
+      "passes_completed": 97,
+      "forward_passes_attempted": 73,
+      "forward_passes_completed": 64,
+      "backward_passes_attempted": 18,
+      "backward_passes_completed": 15,
+      "lateral_passes_attempted": 20,
+      "lateral_passes_completed": 18,
+      "own_half_passes_attempted": 58,
+      "own_half_passes_completed": 55,
+      "opposition_half_passes_attempted": 53,
+      "opposition_half_passes_completed": 42,
+      "final_third_passes_attempted": 7,
+      "final_third_passes_completed": 4,
+      "passes_into_box_attempted": 4,
+      "passes_into_box_completed": 2,
+      "progressive_passes_attempted": 21,
+      "progressive_passes_completed": 18,
+      "long_balls_attempted": 2,
+      "long_balls_completed": null,
+      "crosses_attempted": 1,
+      "crosses_completed": 1,
+      "through_balls_attempted": 3,
+      "through_balls_completed": 2,
+      "key_passes": 6,
+      "expected_passes": 101.56963670765303,
+      "build_up_attempts": 11,
+      "build_up_successes": 11
+    },
+    "defending": {
+      "tackles": 16,
+      "tackles_successful": 15,
+      "tackles_missed": 1,
+      "tackles_fouls": null,
+      "interceptions": 14,
+      "blocks": null,
+      "clearances": 1,
+      "saves": null,
+      "tackles_standing": 4,
+      "tackles_standing_successful": 3,
+      "tackles_standing_missed": 1,
+      "tackles_standing_fouls": null,
+      "tackles_slide": null,
+      "tackles_slide_successful": null,
+      "tackles_slide_missed": null,
+      "tackles_slide_fouls": null,
+      "tackles_assisted": 12,
+      "tackles_assisted_successful": 12,
+      "tackles_assisted_missed": null,
+      "tackles_assisted_fouls": null
+    },
+    "duels": {
+      "aerial_duels_won": 1,
+      "aerial_duels_contested": 2,
+      "ground_duels_won": null,
+      "ground_duels_contested": null,
+      "duels_won": 1,
+      "duels_contested": 2,
+      "duels_won_to_pass": null,
+      "duels_won_to_shot": null,
+      "duels_won_to_clearance": 1,
+      "duels_won_to_trap": null,
+      "duels_won_in_final_third": null,
+      "aerial_duels_won_in_opposition_box": null
+    },
+    "skill_moves": null,
+    "discipline": {
+      "fouls_committed": null,
+      "fouls_drawn": null,
+      "offsides": null,
+      "yellow_cards": null,
+      "red_cards": null
+    },
+    "set_pieces": {
+      "corners_taken": null,
+      "free_kicks_taken": null,
+      "penalties_taken": null,
+      "set_piece_expected_goals": null,
+      "dead_ball_goals": null
+    },
+    "territory": {
+      "touches_total": 239,
+      "touches_in_opp_box": 20,
+      "final_third_entries": 11,
+      "box_entries": 10,
+      "final_third_carries": 7,
+      "box_carries": 8,
+      "recoveries_total": 32,
+      "possession_lost_total": 32,
+      "possession_lost_tackled": 9,
+      "possession_lost_intercepted": 13,
+      "possession_lost_defensive_third": 1,
+      "possession_lost_middle_third": 12,
+      "possession_lost_final_third": 19,
+      "possession_lost_failed_cross": null,
+      "defensive_third_recoveries": 13,
+      "middle_third_recoveries": 16,
+      "final_third_recoveries": 3,
+      "final_third_touches": 99,
+      "final_third_touches_against": 32,
+      "tilt_pct": 75.57251739501953,
+      "counterpress_recoveries": null,
+      "defensive_third_counterpress_recoveries": null,
+      "middle_third_counterpress_recoveries": null,
+      "final_third_counterpress_recoveries": null,
+      "avg_recovery_time_seconds": 74.99996948242188
+    },
+    "threat": {
+      "expected_threat_pass": 1.6800000127404928,
+      "expected_threat_carrying": 2.439999882131815
+    },
+    "goalkeeper": {
+      "post_shot_expected_goals_faced": 1.6259007453918457,
+      "goals_prevented": -0.3740992546081543,
+      "save_percentage": null
+    },
+    "transition": {
+      "transition_expected_goals": 0.06391078233718872,
+      "counter_attacks": 1,
+      "direct_attack_speed": 0.002087912056595087
+    },
+    "assists": 6,
+    "expected_assists": 2.7541429102420807,
+    "expected_points": 2.5459634613711613
+  },
+  "away": {
+    "possession": {
+      "seconds": 2399.9988117218018,
+      "pct": 46.25166320800781
+    },
+    "passing_network": {
+      "nodes": {
+        "4d405a4e-ecc6-5eec-9bdb-cba0f1d075b5": {
+          "x": 0.3854522705078125,
+          "y": 0.769073486328125,
+          "involvement": 13
+        },
+        "69dad9e4-fbed-5d21-9afa-047cbadec2b0": {
+          "x": 0.463165283203125,
+          "y": 0.6503143310546875,
+          "involvement": 16
+        },
+        "a38c865a-d371-5365-8faa-52664af91164": {
+          "x": 0.4335479736328125,
+          "y": 0.2332916259765625,
+          "involvement": 23
+        },
+        "b41f5cf3-343a-5405-8be0-c352e7512c9e": {
+          "x": 0.33544921875,
+          "y": 0.599884033203125,
+          "involvement": 11
+        },
+        "bfff60ff-09ed-58cc-8ced-298c6f7aefcf": {
+          "x": 0.45508575439453125,
+          "y": 0.5212020874023438,
+          "involvement": 16
+        },
+        "1552b6ef-aea8-5a43-9065-17dd1da7ce79": {
+          "x": 0.1035614013671875,
+          "y": 0.5528564453125,
+          "involvement": 11
+        },
+        "25c10750-c975-585c-b15a-5c2ab8aa71a3": {
+          "x": 0.326080322265625,
+          "y": 0.36492919921875,
+          "involvement": 9
+        },
+        "65d63b5a-3d3f-5c04-8274-af19f84bc0f5": {
+          "x": 0.33274078369140625,
+          "y": 0.4561767578125,
+          "involvement": 13
+        },
+        "85dbbc69-c3db-51be-b03f-c8b6bfcc173d": {
+          "x": 0.5028533935546875,
+          "y": 0.49578857421875,
+          "involvement": 24
+        },
+        "2c5017f3-5cb0-583a-bd66-5b0081675ef2": {
+          "x": 0.39369964599609375,
+          "y": 0.7098388671875,
+          "involvement": 19
+        },
+        "48b8e22a-9ed7-5706-89dd-48216bf5c2bd": {
+          "x": 0.415557861328125,
+          "y": 0.2369384765625,
+          "involvement": 11
+        }
+      },
+      "edges": [
+        {
+          "from_character_id": "1552b6ef-aea8-5a43-9065-17dd1da7ce79",
+          "to_character_id": "2c5017f3-5cb0-583a-bd66-5b0081675ef2",
+          "count": 3
+        },
+        {
+          "from_character_id": "bfff60ff-09ed-58cc-8ced-298c6f7aefcf",
+          "to_character_id": "69dad9e4-fbed-5d21-9afa-047cbadec2b0",
+          "count": 3
+        },
+        {
+          "from_character_id": "85dbbc69-c3db-51be-b03f-c8b6bfcc173d",
+          "to_character_id": "bfff60ff-09ed-58cc-8ced-298c6f7aefcf",
+          "count": 3
+        },
+        {
+          "from_character_id": "a38c865a-d371-5365-8faa-52664af91164",
+          "to_character_id": "48b8e22a-9ed7-5706-89dd-48216bf5c2bd",
+          "count": 3
+        },
+        {
+          "from_character_id": "85dbbc69-c3db-51be-b03f-c8b6bfcc173d",
+          "to_character_id": "69dad9e4-fbed-5d21-9afa-047cbadec2b0",
+          "count": 3
+        },
+        {
+          "from_character_id": "25c10750-c975-585c-b15a-5c2ab8aa71a3",
+          "to_character_id": "a38c865a-d371-5365-8faa-52664af91164",
+          "count": 3
+        },
+        {
+          "from_character_id": "a38c865a-d371-5365-8faa-52664af91164",
+          "to_character_id": "85dbbc69-c3db-51be-b03f-c8b6bfcc173d",
+          "count": 4
+        },
+        {
+          "from_character_id": "4d405a4e-ecc6-5eec-9bdb-cba0f1d075b5",
+          "to_character_id": "69dad9e4-fbed-5d21-9afa-047cbadec2b0",
+          "count": 3
+        },
+        {
+          "from_character_id": "69dad9e4-fbed-5d21-9afa-047cbadec2b0",
+          "to_character_id": "4d405a4e-ecc6-5eec-9bdb-cba0f1d075b5",
+          "count": 3
+        },
+        {
+          "from_character_id": "48b8e22a-9ed7-5706-89dd-48216bf5c2bd",
+          "to_character_id": "a38c865a-d371-5365-8faa-52664af91164",
+          "count": 3
+        },
+        {
+          "from_character_id": "85dbbc69-c3db-51be-b03f-c8b6bfcc173d",
+          "to_character_id": "a38c865a-d371-5365-8faa-52664af91164",
+          "count": 4
+        }
+      ],
+      "metrics": {
+        "pass_completion_pct": 85.56700897216797,
+        "verticality_pct": 35.378482818603516,
+        "avg_link_length": 15.406206130981445
+      }
+    },
+    "shooting": {
+      "shots_total": 2,
+      "shots_on_target": 2,
+      "shots_off_target": null,
+      "shots_inside_box": 2,
+      "shots_outside_box": null,
+      "shots_blocked": null,
+      "shots_hit_woodwork": null,
+      "big_chances": 2,
+      "big_chances_scored": 2,
+      "expected_goals": 1.2232994437217712,
+      "expected_goals_on_target": 1.6259007453918457,
+      "shots_power": 2,
+      "expected_goals_power": 1.2232994437217712,
+      "expected_goals_on_target_power": 1.6259007453918457,
+      "shots_driven": null,
+      "expected_goals_driven": null,
+      "expected_goals_on_target_driven": null,
+      "shots_finesse": null,
+      "expected_goals_finesse": null,
+      "expected_goals_on_target_finesse": null,
+      "shots_chip": null,
+      "expected_goals_chip": null,
+      "expected_goals_on_target_chip": null,
+      "shot_creating_actions": 3,
+      "goal_creating_actions": 3
+    },
+    "passing": {
+      "passes_attempted": 97,
+      "passes_completed": 83,
+      "forward_passes_attempted": 60,
+      "forward_passes_completed": 46,
+      "backward_passes_attempted": 21,
+      "backward_passes_completed": 21,
+      "lateral_passes_attempted": 16,
+      "lateral_passes_completed": 16,
+      "own_half_passes_attempted": 70,
+      "own_half_passes_completed": 62,
+      "opposition_half_passes_attempted": 27,
+      "opposition_half_passes_completed": 21,
+      "final_third_passes_attempted": 5,
+      "final_third_passes_completed": 2,
+      "passes_into_box_attempted": 2,
+      "passes_into_box_completed": null,
+      "progressive_passes_attempted": 24,
+      "progressive_passes_completed": 15,
+      "long_balls_attempted": 3,
+      "long_balls_completed": 2,
+      "crosses_attempted": null,
+      "crosses_completed": null,
+      "through_balls_attempted": 6,
+      "through_balls_completed": 4,
+      "key_passes": 2,
+      "expected_passes": 86.73333048349532,
+      "build_up_attempts": 13,
+      "build_up_successes": 9
+    },
+    "defending": {
+      "tackles": 17,
+      "tackles_successful": 10,
+      "tackles_missed": 4,
+      "tackles_fouls": 3,
+      "interceptions": 13,
+      "blocks": null,
+      "clearances": 1,
+      "saves": null,
+      "tackles_standing": 7,
+      "tackles_standing_successful": 3,
+      "tackles_standing_missed": 4,
+      "tackles_standing_fouls": null,
+      "tackles_slide": 3,
+      "tackles_slide_successful": null,
+      "tackles_slide_missed": null,
+      "tackles_slide_fouls": 3,
+      "tackles_assisted": 7,
+      "tackles_assisted_successful": 7,
+      "tackles_assisted_missed": null,
+      "tackles_assisted_fouls": null
+    },
+    "duels": {
+      "aerial_duels_won": 1,
+      "aerial_duels_contested": 2,
+      "ground_duels_won": null,
+      "ground_duels_contested": null,
+      "duels_won": 1,
+      "duels_contested": 2,
+      "duels_won_to_pass": 1,
+      "duels_won_to_shot": null,
+      "duels_won_to_clearance": null,
+      "duels_won_to_trap": null,
+      "duels_won_in_final_third": null,
+      "aerial_duels_won_in_opposition_box": null
+    },
+    "skill_moves": null,
+    "discipline": {
+      "fouls_committed": null,
+      "fouls_drawn": null,
+      "offsides": null,
+      "yellow_cards": 3,
+      "red_cards": null
+    },
+    "set_pieces": {
+      "corners_taken": null,
+      "free_kicks_taken": null,
+      "penalties_taken": null,
+      "set_piece_expected_goals": null,
+      "dead_ball_goals": null
+    },
+    "territory": {
+      "touches_total": 157,
+      "touches_in_opp_box": 3,
+      "final_third_entries": 6,
+      "box_entries": 2,
+      "final_third_carries": 4,
+      "box_carries": 2,
+      "recoveries_total": 32,
+      "possession_lost_total": 32,
+      "possession_lost_tackled": 15,
+      "possession_lost_intercepted": 14,
+      "possession_lost_defensive_third": 5,
+      "possession_lost_middle_third": 16,
+      "possession_lost_final_third": 11,
+      "possession_lost_failed_cross": null,
+      "defensive_third_recoveries": 15,
+      "middle_third_recoveries": 17,
+      "final_third_recoveries": null,
+      "final_third_touches": 32,
+      "final_third_touches_against": 99,
+      "tilt_pct": 24.427480697631836,
+      "counterpress_recoveries": 1,
+      "defensive_third_counterpress_recoveries": null,
+      "middle_third_counterpress_recoveries": 1,
+      "final_third_counterpress_recoveries": null,
+      "avg_recovery_time_seconds": 87.5806655883789
+    },
+    "threat": {
+      "expected_threat_pass": 0.6599999945610762,
+      "expected_threat_carrying": 1.2299999557435513
+    },
+    "goalkeeper": {
+      "post_shot_expected_goals_faced": 2.59780053794384,
+      "goals_prevented": -3.40219946205616,
+      "save_percentage": null
+    },
+    "transition": {
+      "transition_expected_goals": null,
+      "counter_attacks": null,
+      "direct_attack_speed": null
+    },
+    "assists": 2,
+    "expected_assists": 1.2232994437217712,
+    "expected_points": 0.29891933751430777
+  }
+}
