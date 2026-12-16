@@ -17,8 +17,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parent / "goals_analytics.db"
-DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parent / "modeling_dataset.csv"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_DB_PATH = DATA_DIR / "goals_analytics.db"
+DEFAULT_OUTPUT_PATH = DATA_DIR / "modeling_dataset.csv"
 
 
 def _safe_div(numerator: pd.Series, denominator: pd.Series, fill_value: float = 0.0) -> pd.Series:
@@ -76,6 +77,7 @@ def _load_team_stats(conn: sqlite3.Connection) -> pd.DataFrame:
 
     # Additional playstyle metrics available in raw_metrics_json
     extra_json_metrics: dict[str, tuple[str, ...]] = {
+        "possession_seconds": ("possession", "seconds"),
         "verticality_pct": ("passing_network", "metrics", "verticality_pct"),
         "avg_link_length": ("passing_network", "metrics", "avg_link_length"),
         "tilt_pct": ("territory", "tilt_pct"),
@@ -108,6 +110,16 @@ def _load_team_stats(conn: sqlite3.Connection) -> pd.DataFrame:
     return df.drop(columns=["raw_metrics_json"], errors="ignore")
 
 
+def _parse_formation_parts(form_str: str | None) -> tuple[float, float, float]:
+    """Parse formation string like '4-2-3-1' into (defenders, midfielders, attackers)."""
+    if not form_str or not isinstance(form_str, str):
+        return (np.nan, np.nan, np.nan)
+    parts = [int(x) for x in form_str.strip().split("-") if x.isdigit()]
+    if len(parts) < 2:
+        return (np.nan, np.nan, np.nan)
+    return (float(parts[0]), float(sum(parts[1:-1])), float(parts[-1]))
+
+
 def _load_tactical_context(conn: sqlite3.Connection) -> pd.DataFrame:
     """Unpivot home/away tactical settings from ``matches`` into team-match rows."""
     matches = pd.read_sql_query("SELECT * FROM matches", conn)
@@ -116,12 +128,17 @@ def _load_tactical_context(conn: sqlite3.Connection) -> pd.DataFrame:
 
     frames = []
     for side in ("home", "away"):
+        parsed = matches[f"{side}_formation"].map(_parse_formation_parts)
         sub = pd.DataFrame(
             {
                 "match_id": matches["match_id"],
                 "side": side,
+                "created_at": pd.to_numeric(matches.get("created_at"), errors="coerce"),
                 "match_result": matches["match_result"],
                 "formation": matches[f"{side}_formation"],
+                "form_defenders": [p[0] for p in parsed],
+                "form_midfielders": [p[1] for p in parsed],
+                "form_attackers": [p[2] for p in parsed],
                 "defensive_depth": pd.to_numeric(matches[f"{side}_defensive_depth"], errors="coerce"),
                 "build_up": matches[f"{side}_build_up"],
             }
@@ -141,6 +158,7 @@ def _load_squad_quality(conn: sqlite3.Connection) -> pd.DataFrame:
         ml.match_id,
         ml.side,
         ml.is_starter,
+        ml.position,
         COALESCE(ml.ovr, p.ovr) AS eff_ovr,
         ml.rating,
         p.pac,
@@ -183,6 +201,10 @@ def _load_squad_quality(conn: sqlite3.Connection) -> pd.DataFrame:
     )
     filtered = lineups[(~is_pair_starter) | (lineups["is_starter"] == 1)].copy()
 
+    wide_positions = {"WB", "FB", "LB", "RB", "WM", "LM", "RM", "WF", "LW", "RW"}
+    central_mid_positions = {"DM", "CM", "AM"}
+    striker_positions = {"CF", "ST"}
+
     agg = (
         filtered.groupby(["match_id", "side"], as_index=False)
         .agg(
@@ -194,11 +216,70 @@ def _load_squad_quality(conn: sqlite3.Connection) -> pd.DataFrame:
             squad_def=("def", "mean"),
             squad_phy=("phy", "mean"),
             squad_avg_rating=("rating", "mean"),
+            num_wide_players=("position", lambda s: int(s.isin(wide_positions).sum())),
+            num_central_mids=("position", lambda s: int(s.isin(central_mid_positions).sum())),
+            num_strikers=("position", lambda s: int(s.isin(striker_positions).sum())),
             lineup_count=("eff_ovr", "count"),
             used_starter_rows=("is_starter", lambda s: int((s == 1).any())),
         )
     )
+    agg["formation_width_ratio"] = _safe_div(agg["num_wide_players"], agg["lineup_count"].clip(lower=1), fill_value=0.0)
     return agg
+
+
+def _load_prematch_user_context(conn: sqlite3.Connection) -> pd.DataFrame:
+    """Compute pre-match experience, win rate, recent form, and career rating per (match_id, side)."""
+    try:
+        tms = pd.read_sql_query("SELECT match_id, side, user_id FROM team_match_stats", conn)
+        matches = pd.read_sql_query("SELECT match_id, created_at FROM matches", conn)
+        hist = pd.read_sql_query("SELECT user_id, match_id, created_at, is_win FROM user_match_history", conn)
+        ustats = pd.read_sql_query("SELECT user_id, matches_played, wins, skill_rating, rank FROM user_stats", conn)
+    except sqlite3.Error:
+        return pd.DataFrame(columns=["match_id", "side"])
+
+    base = tms.merge(matches, on="match_id", how="left").merge(ustats, on="user_id", how="left")
+    if hist.empty:
+        return base[["match_id", "side"]].copy()
+
+    hist_by_user = {
+        uid: grp.sort_values("created_at")
+        for uid, grp in hist.groupby("user_id")
+    }
+
+    rows = []
+    for r in base.itertuples(index=False):
+        uid = r.user_id
+        ts = r.created_at
+        pre_played, pre_wins, pre_wr, recent5_wr = np.nan, np.nan, np.nan, np.nan
+        if uid in hist_by_user and pd.notna(ts):
+            u_hist = hist_by_user[uid]
+            prior = u_hist[u_hist["created_at"] < ts]
+            later = u_hist[u_hist["created_at"] >= ts]
+            # Prefer exact career matches_played minus later matches when available
+            if pd.notna(r.matches_played):
+                pre_played = float(max(0, int(r.matches_played) - len(later)))
+                if pd.notna(r.wins):
+                    pre_wins = float(max(0, int(r.wins) - int(later["is_win"].sum())))
+                    pre_wr = pre_wins / pre_played if pre_played > 0 else np.nan
+            else:
+                pre_played = float(len(prior))
+                pre_wins = float(prior["is_win"].sum())
+                pre_wr = pre_wins / pre_played if pre_played > 0 else np.nan
+
+            if len(prior) > 0:
+                recent5_wr = float(prior.tail(5)["is_win"].mean())
+
+        rows.append({
+            "match_id": r.match_id,
+            "side": r.side,
+            "pre_match_played": pre_played,
+            "pre_match_wins": pre_wins,
+            "pre_match_win_rate": pre_wr,
+            "pre_match_recent5_win_rate": recent5_wr,
+            "user_skill_rating": r.skill_rating,
+            "user_rank": r.rank,
+        })
+    return pd.DataFrame(rows)
 
 
 def _load_event_summary(conn: sqlite3.Connection) -> pd.DataFrame:
@@ -236,6 +317,7 @@ def _add_derived_and_differential_features(df: pd.DataFrame) -> pd.DataFrame:
     df["defensive_actions"] = pd.to_numeric(df["tackles_successful"], errors="coerce").fillna(0.0) + pd.to_numeric(
         df["interceptions"], errors="coerce"
     ).fillna(0.0)
+    df["is_home"] = (df["side"] == "home").astype(int)
 
     # Self-join on match_id to get opponent metrics (home <-> away)
     opp_cols = [
@@ -244,18 +326,47 @@ def _add_derived_and_differential_features(df: pd.DataFrame) -> pd.DataFrame:
         "score",
         "xg",
         "possession_pct",
+        "possession_seconds",
         "xt_total",
         "shots_total",
         "pass_completion_pct",
         "defensive_depth",
         "squad_ovr",
+        "squad_pac",
+        "squad_sho",
+        "squad_pas",
+        "squad_dri",
+        "squad_def",
+        "squad_phy",
         "defensive_actions",
+        "pre_match_played",
+        "pre_match_win_rate",
+        "user_skill_rating",
+        "num_wide_players",
     ]
     opp = df[opp_cols].copy()
     opp["side"] = np.where(opp["side"] == "home", "away", "home")
     opp = opp.rename(columns={c: f"opp_{c}" for c in opp_cols if c not in ("match_id", "side")})
 
     df = df.merge(opp, on=["match_id", "side"], how="left")
+
+    # Tempo, efficiency, and playstyle ratio features
+    poss_min = pd.to_numeric(df["possession_seconds"], errors="coerce") / 60.0
+    opp_poss_min = pd.to_numeric(df["opp_possession_seconds"], errors="coerce") / 60.0
+    match_min = poss_min + opp_poss_min
+    shots_denom = pd.to_numeric(df["shots_total"], errors="coerce").clip(lower=1.0)
+    passes_comp_denom = pd.to_numeric(df["passes_completed"], errors="coerce").clip(lower=1.0)
+
+    df["passes_per_min_possession"] = _safe_div(df["passes_attempted"], poss_min, fill_value=np.nan)
+    df["passes_per_match_min"] = _safe_div(df["passes_attempted"], match_min, fill_value=np.nan)
+    df["passes_per_shot"] = _safe_div(df["passes_attempted"], shots_denom, fill_value=np.nan)
+    df["prog_passes_per_shot"] = _safe_div(df["progressive_passes_completed"], shots_denom, fill_value=np.nan)
+    df["xt_per_pass"] = _safe_div(df["xt_pass"], passes_comp_denom, fill_value=np.nan)
+    df["xt_per_possession_min"] = _safe_div(df["xt_total"], poss_min, fill_value=np.nan)
+    df["shots_per_possession_min"] = _safe_div(df["shots_total"], poss_min, fill_value=np.nan)
+    df["xg_per_possession_min"] = _safe_div(df["xg"], poss_min, fill_value=np.nan)
+    df["def_actions_per_opp_poss_min"] = _safe_div(df["defensive_actions"], opp_poss_min, fill_value=np.nan)
+    df["counter_attack_share"] = _safe_div(df["counter_attacks"], shots_denom, fill_value=0.0)
 
     # Relative team - opponent differentials
     df["xg_diff"] = df["xg"] - df["opp_xg"]
@@ -265,7 +376,17 @@ def _add_derived_and_differential_features(df: pd.DataFrame) -> pd.DataFrame:
     df["pass_completion_diff"] = df["pass_completion_pct"] - df["opp_pass_completion_pct"]
     df["defensive_depth_diff"] = df["defensive_depth"] - df["opp_defensive_depth"]
     df["ovr_diff"] = df["squad_ovr"] - df["opp_squad_ovr"]
+    df["pac_diff"] = df["squad_pac"] - df["opp_squad_pac"]
+    df["sho_diff"] = df["squad_sho"] - df["opp_squad_sho"]
+    df["pas_diff"] = df["squad_pas"] - df["opp_squad_pas"]
+    df["dri_diff"] = df["squad_dri"] - df["opp_squad_dri"]
+    df["def_diff"] = df["squad_def"] - df["opp_squad_def"]
+    df["phy_diff"] = df["squad_phy"] - df["opp_squad_phy"]
     df["defensive_actions_diff"] = df["defensive_actions"] - df["opp_defensive_actions"]
+    df["pre_match_played_diff"] = df["pre_match_played"] - df["opp_pre_match_played"]
+    df["pre_match_win_rate_diff"] = df["pre_match_win_rate"] - df["opp_pre_match_win_rate"]
+    df["skill_rating_diff"] = df["user_skill_rating"] - df["opp_user_skill_rating"]
+    df["wide_players_diff"] = df["num_wide_players"] - df["opp_num_wide_players"]
 
     # Ensure goal_diff is consistent if missing
     if "goal_diff" not in df.columns or df["goal_diff"].isna().any():
@@ -289,11 +410,13 @@ def build_modeling_dataset(db_path: Path | str = DEFAULT_DB_PATH) -> pd.DataFram
         tactics = _load_tactical_context(conn)
         squad = _load_squad_quality(conn)
         events = _load_event_summary(conn)
+        prematch = _load_prematch_user_context(conn)
 
     df = (
         team_stats.merge(tactics, on=["match_id", "side"], how="left")
         .merge(squad, on=["match_id", "side"], how="left")
         .merge(events, on=["match_id", "side"], how="left")
+        .merge(prematch, on=["match_id", "side"], how="left")
     )
     df = _add_derived_and_differential_features(df)
     return df.sort_values(["match_id", "side"]).reset_index(drop=True)

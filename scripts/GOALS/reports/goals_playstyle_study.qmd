@@ -1,0 +1,695 @@
+---
+title: "A sikeres játékstílus anatómiája a GOALS futballjátékban"
+subtitle: "Empirikus adatelemzés és gépi tanulásos modellezés a játékon belüli telemetria alapján"
+author: "GOALS Analytics Kutatási Projekt"
+date: today
+lang: hu
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Kód megtekintése"
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| include: false
+
+import sqlite3
+import sys
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+ROOT_DIR = Path("..").resolve()
+DATA_DIR = ROOT_DIR / "data"
+SRC_DIR = ROOT_DIR / "src"
+sys.path.insert(0, str(SRC_DIR))
+
+from build_features import build_modeling_dataset
+from analyze_playstyle import analyze_playstyle
+
+DB_PATH = DATA_DIR / "goals_analytics.db"
+
+# Mindig frissen, az adatbázisból építjük fel a táblát és a modelleket
+df = build_modeling_dataset(DB_PATH)
+imp_df, arch_df, report_md = analyze_playstyle(
+    df,
+    n_clusters=4,
+    importance_path=DATA_DIR / "feature_importance.csv",
+    report_path=ROOT_DIR / "reports" / "playstyle_report.md",
+)
+
+with sqlite3.connect(DB_PATH) as conn:
+    n_matches = conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
+    n_team_rows = conn.execute("SELECT COUNT(*) FROM team_match_stats").fetchone()[0]
+    n_events = conn.execute("SELECT COUNT(*) FROM match_events").fetchone()[0]
+    n_lineups = conn.execute("SELECT COUNT(*) FROM match_lineups").fetchone()[0]
+    n_players = conn.execute("SELECT COUNT(*) FROM players").fetchone()[0]
+    n_users = conn.execute("SELECT COUNT(DISTINCT user_id) FROM team_match_stats WHERE user_id IS NOT NULL").fetchone()[0]
+
+imp_df = pd.read_csv(DATA_DIR / "feature_importance.csv")
+plt.rcParams["figure.dpi"] = 120
+plt.rcParams["axes.spines.top"] = False
+plt.rcParams["axes.spines.right"] = False
+```
+
+## Bevezetés és kutatási kérdések
+
+Minden kompetitív futballjátékban — így a **GOALS**-ban is — felmerül ugyanaz a kérdés: **tényleg csak az nyer, akinek erősebbek a játékosai (magasabb az OVR-ja), vagy létezik egy olyan játékstílus, amellyel azonos vagy akár gyengébb kerettel is rendszeresen verni lehet az ellenfelet?**
+
+Ebben a kutatásban közvetlenül a `playgoals.com` publikus meccs- és játékosadataiból építettünk egy strukturált SQLite adatbázist, és statisztikai valamint gépi tanulásos (Machine Learning) modellekkel vizsgáltuk meg, mi különbözteti meg a győztes csapatokat a vesztesektől.
+
+**Központi kutatási kérdéseink:**
+
+1. Mekkora szerepe van a **keret erejének** (`squad_ovr`, `ovr_diff`) és a **korábbi tapasztalatnak** (`pre_match_played`, `pre_match_win_rate`) a győzelemben?
+2. Ha ezekre a tényezőkre **kontrollálunk**, mely **játékstílus-mutatók** (passztempó, lövéshatékonyság, labda nélküli védekezés) magyarázzák legerősebben a győzelmet és a gólkülönbséget?
+3. Milyen tipikus **játékstílus-archetípusok** léteznek a játékban, és melyik hozza a legmagasabb győzelmi arányt?
+
+---
+
+## Adatgyűjtés és a vizsgált sokaság
+
+Az adatok közvetlenül a GOALS webes felületéről és annak publikus `/api/game-sessions` végpontjáról származnak. Minden lejátszott mérkőzésről két sor készül a modellező táblában: egy a **hazai (`home`)**, egy pedig a **vendég (`away`)** csapat szemszögéből.
+
+```{python}
+#| label: tbl-population
+#| tbl-cap: "A vizsgált adatbázis (sokaság) összefoglaló mutatói"
+
+pop_summary = pd.DataFrame([
+    {"Mutató": "Feldolgozott mérkőzések száma", "Érték": f"{n_matches:,}"},
+    {"Mutató": "Csapat-meccs megfigyelések (sorok száma)", "Érték": f"{n_team_rows:,}"},
+    {"Mutató": "Egyedi játékosok (user_id)", "Érték": f"{n_users:,}"},
+    {"Mutató": "Rögzített meccsesemények (match_events)", "Érték": f"{n_events:,}"},
+    {"Mutató": "Kezdő/csere lineup bejegyzések", "Érték": f"{n_lineups:,}"},
+    {"Mutató": "Egyedi karakterkártyák (players)", "Érték": f"{n_players:,}"},
+    {"Mutató": "Átlagos csapat OVR", "Érték": f"{df['squad_ovr'].mean():.2f} (szórás: {df['squad_ovr'].std():.2f})"},
+    {"Mutató": "Átlagos szerzett gól / csapat / meccs", "Érték": f"{df['score'].mean():.2f}"},
+    {"Mutató": "Átlagos várható gól (xG) / csapat / meccs", "Érték": f"{df['xg'].mean():.2f}"},
+])
+pop_summary
+```
+
+```{python}
+#| label: fig-population-dist
+#| fig-cap: "A vizsgált csapatok OVR és várható gól (xG) eloszlása győztes vs. nem győztes bontásban"
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+
+wins = df[df["is_win"] == 1]
+non_wins = df[df["is_win"] == 0]
+
+axes[0].hist(non_wins["squad_ovr"].dropna(), bins=15, alpha=0.6, label="Vereség / Döntetlen", color="#d9534f")
+axes[0].hist(wins["squad_ovr"].dropna(), bins=15, alpha=0.6, label="Győzelem", color="#2e8b57")
+axes[0].set_title("Csapat OVR eloszlása")
+axes[0].set_xlabel("Átlagos kezdő OVR")
+axes[0].set_ylabel("Gyakoriság")
+axes[0].legend()
+
+axes[1].hist(non_wins["xg"].dropna(), bins=15, alpha=0.6, label="Vereség / Döntetlen", color="#d9534f")
+axes[1].hist(wins["xg"].dropna(), bins=15, alpha=0.6, label="Győzelem", color="#2e8b57")
+axes[1].set_title("Várható gólok (xG) eloszlása")
+axes[1].set_xlabel("xG")
+axes[1].set_ylabel("Gyakoriság")
+axes[1].legend()
+
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Változók és Feature Engineering
+
+Egy nyers meccsstatisztika önmagában gyakran félrevezető. Például ha valaki 10-szer szerel, az soknak tűnik — de ha közben az ellenfél birtokolta a labdát a meccs 70%-ában, akkor a 10 szerelés valójában alacsony intenzitást jelent. Ezért a nyers számok helyett **arány- és tempómutatókat** képeztünk:
+
+- **Célváltozók (mit akarunk megmagyarázni?):**
+  1. `is_win` ($0$ vagy $1$): megnyerte-e a csapat a meccset.
+  2. `goal_diff`: gólkülönbség (mennyire fölényes volt a győzelem).
+  3. `xg_diff`: várható gólkülönbség ($xG_{\text{csapat}} - xG_{\text{ellenfél}}$), ami kiszűri a kapusbravúrok és kapufák okozta véletlent.
+- **Kontrollváltozók (amiket „kivonunk” a képletből, hogy tiszta stílust lássunk):**
+  - `squad_ovr` és `ovr_diff` (erősebb-e a keret), `pac_diff`, `def_diff` (sebesség- és védekezés-különbség), `is_home` (hazai pálya), valamint a meccs előtti tapasztalat (`pre_match_played`, `pre_match_win_rate`, `pre_match_recent5_win_rate`, `user_skill_rating`).
+- **Új játékstílus- és tempómutatók:**
+  - `def_actions_per_opp_poss_min`: az ellenfél egy percnyi labdabirtoklására jutó sikeres szerelések + labdaelcsípések száma (védekezési intenzitás).
+  - `passes_per_shot`: hány passz kell egy lövéshez (alacsony = direkt játék, magas = türelmes építkezés).
+  - `shots_per_possession_min` és `xt_per_possession_min`: mennyi lövést és várható veszélyt (`xT`) termel a csapat egy perc labdabirtoklás alatt.
+  - **Formációs jellemzők:** védők (`form_defenders`), középpályások (`form_midfielders`), támadók (`form_attackers`) és szélső játékosok (`num_wide_players`) száma.
+
+---
+
+## Modellezési módszertan
+
+Minden mérkőzés két sort ad az adathalmazba (hazai és vendég). Ha véletlenszerűen vágnánk ketté a sorokat tanító és tesztelő halmazra, ugyanannak a meccsnek az egyik fele a tanítóban, a másik a tesztben kötne ki — ez torzítaná az eredményt (*data leakage*).
+
+Ezért **`GroupKFold` (5-szörös keresztvalidáció)** eljárást használtunk `match_id` szerint csoportosítva: egy mérkőzés mindkét csapata mindig ugyanabba a csoportba kerül. Mindhárom célváltozóra három eltérő modellcsaládot futtattunk:
+
+1. **Lineáris modell** (`LogisticRegression` / `Ridge`) — közvetlenül megmutatja az irányt ($+$ vagy $-$ hatás).
+2. **Random Forest** és **Gradient Boosting** — nemlineáris összefüggéseket és küszöbértékeket is megtalálnak.
+
+```{python}
+#| label: tbl-model-perf
+#| tbl-cap: "A keresztvalidált modellek teljesítménye a három célváltozón"
+
+import re
+perf_rows = []
+cur_target = None
+for line in report_md.splitlines():
+    m_tgt = re.match(r"### Target:\s*`([^`]+)`", line)
+    if m_tgt:
+        cur_target = m_tgt.group(1)
+    elif cur_target and line.startswith("|") and not line.startswith("| Model") and not line.startswith("| ---"):
+        parts = [p.strip() for p in line.strip("|").split("|")]
+        if cur_target == "is_win" and len(parts) == 3:
+            perf_rows.append({"Célváltozó": cur_target, "Modell": parts[0], "Pontosság / R²": f"Acc: {parts[1]}", "Másodlagos metrika": f"ROC-AUC: {parts[2]}"})
+        elif cur_target in ("goal_diff", "xg_diff") and len(parts) == 4:
+            perf_rows.append({"Célváltozó": cur_target, "Modell": parts[0], "Pontosság / R²": f"R²: {parts[1]}", "Másodlagos metrika": f"MAE: {parts[2]} | RMSE: {parts[3]}"})
+    elif line.startswith("## 2."):
+        break
+pd.DataFrame(perf_rows)
+```
+
+---
+
+## Eredmények: Mi dönti el valójában a meccseket?
+
+A modellek kiemelkedően jól magyarázzák a meccsek kimenetelét: a győzelem (`is_win`) előrejelzése **0.93+ ROC-AUC** pontosságú, az `xg_diff` varianciájának pedig több mint **70%-át** megmagyarázzák a játékon belüli mutatók.
+
+```{python}
+#| label: fig-top-features
+#| fig-cap: "A győzelmet (is_win) leginkább meghatározó Top 12 változó (összesített fontosság és hatásirány)"
+
+top_win = imp_df[imp_df["target"] == "is_win"].head(12).iloc[::-1]
+
+fig, ax = plt.subplots(figsize=(9, 5))
+colors = ["#2e8b57" if c >= 0 else "#d9534f" for c in top_win["linear_coef_std"]]
+ax.barh(top_win["feature"], top_win["combined_score"], color=colors, alpha=0.85)
+ax.set_xlabel("Összesített fontossági pontszám (Lineáris + RF + GB)")
+ax.set_title("Top 12 mutató a győzelem (is_win) magyarázatában\n(Zöld = pozitív hatás, Piros = negatív hatás)")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-top-drivers
+#| tbl-cap: "Top 10 meghatározó mutató célváltozónként (kontrollálva az OVR-re és a tapasztalatra)"
+
+top_rows = []
+for tgt in ("is_win", "goal_diff", "xg_diff"):
+    sub = imp_df[imp_df["target"] == tgt].head(5)
+    for r in sub.itertuples(index=False):
+        top_rows.append({
+            "Célváltozó": tgt,
+            "Helyezés": int(r.rank),
+            "Változó": r.feature,
+            "Std. Lineáris Coef": f"{r.linear_coef_std:+.3f}",
+            "Összesített Score": round(r.combined_score, 3),
+        })
+pd.DataFrame(top_rows)
+```
+
+### Mit jelent ez egyszerűen?
+
+```{python}
+#| label: fig-key-mechanisms
+#| fig-cap: "A két legfontosabb stílusmutató (védekezési intenzitás és passz/lövés arány) eloszlása győztes és vesztes csapatoknál"
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+
+w_def = df.loc[df["is_win"] == 1, "def_actions_per_opp_poss_min"].dropna()
+l_def = df.loc[df["is_win"] == 0, "def_actions_per_opp_poss_min"].dropna()
+axes[0].boxplot([l_def, w_def], labels=["Vereség / Döntetlen", "Győzelem"], patch_artist=True,
+                boxprops=dict(facecolor="#e6eef8"))
+axes[0].set_title("Védekezési intenzitás labda nélkül\n(def_actions_per_opp_poss_min)")
+axes[0].set_ylabel("Szerelés + elcsípés / ellenfél labdabirtoklási perc")
+
+w_pps = df.loc[df["is_win"] == 1, "passes_per_shot"].dropna().clip(upper=40)
+l_pps = df.loc[df["is_win"] == 0, "passes_per_shot"].dropna().clip(upper=40)
+axes[1].boxplot([l_pps, w_pps], labels=["Vereség / Döntetlen", "Győzelem"], patch_artist=True,
+                boxprops=dict(facecolor="#eaf6ee"))
+axes[1].set_title("Hány passzból jut el lövésig?\n(passes_per_shot)")
+axes[1].set_ylabel("Passzok száma / lövés")
+
+plt.tight_layout()
+plt.show()
+```
+
+A számokból három nagyon tiszta tanulság rajzolódik ki:
+
+1. **A labda nélküli védekezés intenzitása a #1 faktor:** A `def_actions_per_opp_poss_min` minden célváltozónál az első helyen végzett. Nem az számít, hogy *összesen* hányat szerelsz, hanem hogy az ellenfél minden egyes labdás percében hányszor tudod megakasztani.
+2. **Direkt játék > meddő passzolgatás:** A `passes_per_shot` mutatója erősen **negatív** hatású. A győztes csapatok kevesebb passzból, gyorsabban jutnak el lövésig, míg a vesztesek gyakran túl sokat passzolnak lövés nélkül.
+3. **A keretminőség (`ovr_diff`) számít, de nem mindenható:** Bár az erősebb keret segít, a fenti két stílusmutató és a percenkénti lövésszám (`shots_per_possession_min`) még az OVR-különbségnél is erősebben jelzi előre a győzelmet.
+
+---
+
+## Taktikai és formációs elemzés
+
+Megvizsgáltuk azt is, hogyan teljesítenek a különböző kezdőformációk, a védelmi vonal magassága (`defensive_depth`) és az építkezési stílus (`build_up`).
+
+```{python}
+#| label: tbl-formations
+#| tbl-cap: "Formációk és építkezési stílusok szerinti teljesítmény (minimum 3 meccs)"
+
+form_tbl = (
+    df.groupby(["formation", "build_up"], dropna=False)
+    .agg(
+        Meccsek=("is_win", "count"),
+        Win_Rate=("is_win", lambda s: f"{100 * s.mean():.1f}%"),
+        Átl_Gólkül=("goal_diff", lambda s: round(s.mean(), 2)),
+        Átl_xG_kül=("xg_diff", lambda s: round(s.mean(), 2)),
+        Átl_OVR=("squad_ovr", lambda s: round(s.mean(), 1)),
+        Átl_Szélsők=("num_wide_players", lambda s: round(s.mean(), 1)),
+    )
+    .reset_index()
+    .sort_values("Meccsek", ascending=False)
+)
+form_tbl[form_tbl["Meccsek"] >= 3]
+```
+
+```{python}
+#| label: tbl-depth-buckets
+#| tbl-cap: "Védelmi vonal magassága (Defensive Depth) szerinti bontás"
+
+depth_df = df.dropna(subset=["defensive_depth"]).copy()
+depth_df["depth_sáv"] = pd.cut(
+    depth_df["defensive_depth"],
+    bins=[0, 35, 55, 100],
+    labels=["Mély védekezés (1–35)", "Közepes vonal (36–55)", "Magas letámadás (56–100)"],
+)
+depth_tbl = (
+    depth_df.groupby("depth_sáv", observed=False)
+    .agg(
+        Meccsek=("is_win", "count"),
+        Win_Rate=("is_win", lambda s: f"{100 * s.mean():.1f}%"),
+        Átl_Gólkül=("goal_diff", lambda s: round(s.mean(), 2)),
+        Átl_xG_kül=("xg_diff", lambda s: round(s.mean(), 2)),
+        Átl_Védekezési_Intenzitás=("def_actions_per_opp_poss_min", lambda s: round(s.mean(), 2)),
+    )
+    .reset_index()
+)
+depth_tbl
+```
+
+---
+
+## Játékstílus-archetípusok (Klaszterezés)
+
+Végül K-Means klaszterezéssel csoportosítottuk a csapat-meccs teljesítményeket, hogy lássuk, milyen „karakteres” játékstílusok alakulnak ki a gyakorlatban.
+
+```{python}
+#| label: tbl-archetypes
+#| tbl-cap: "A K-Means klaszterezéssel azonosított játékstílus-archetípusok"
+
+arch_show = arch_df[[
+    "archetype_name", "n_team_matches", "win_rate", "avg_goal_diff", "avg_xg_diff",
+    "avg_squad_ovr", "dominant_formation", "dominant_build_up", "high_traits"
+]].rename(columns={
+    "archetype_name": "Archetípus",
+    "n_team_matches": "N",
+    "win_rate": "Win Rate",
+    "avg_goal_diff": "Átl. Gólkül.",
+    "avg_xg_diff": "Átl. xG-kül.",
+    "avg_squad_ovr": "Átl. OVR",
+    "dominant_formation": "Fő formáció",
+    "dominant_build_up": "Build-Up",
+    "high_traits": "Erősségek (Z-score)",
+})
+arch_show["Win Rate"] = arch_show["Win Rate"].map(lambda v: f"{100*v:.1f}%")
+arch_show["Átl. Gólkül."] = arch_show["Átl. Gólkül."].round(2)
+arch_show["Átl. xG-kül."] = arch_show["Átl. xG-kül."].round(2)
+arch_show["Átl. OVR"] = arch_show["Átl. OVR"].round(1)
+arch_show
+```
+
+```{python}
+#| label: fig-archetypes
+#| fig-cap: "Az archetípusok győzelmi aránya és átlagos xG-különbsége"
+
+fig, ax = plt.subplots(figsize=(9, 4.2))
+arch_plot = arch_df.sort_values("win_rate", ascending=True)
+ax.barh(arch_plot["archetype_name"], arch_plot["win_rate"] * 100, color="#3b7ddd", alpha=0.85)
+ax.set_xlabel("Győzelmi arány (%)")
+ax.set_title("Játékstílus-archetípusok győzelmi aránya")
+for i, v in enumerate(arch_plot["win_rate"] * 100):
+    ax.text(v + 1.5, i, f"{v:.1f}%", va="center", fontsize=9)
+ax.set_xlim(0, 105)
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Formális hipotézisvizsgálat (Klaszterezett OLS és Logit)
+
+A gépi tanulásos fontossági sorrend mellett statisztikailag is ellenőriztük, mely tényezők hatása **szignifikáns** ($p < 0{,}05$), ha egyetlen meccs két csapatát (`match_id` szerint klaszterezett robusztus standard hibákkal) együtt kezeljük, és kontrollálunk a kereterősség-különbségre (`ovr_diff`):
+
+- **H1:** A kevesebb passzból lövésig jutás (`passes_per_shot`) szignifikánsan javítja az eredményt.
+- **H2:** A lövésminőség (`xg_per_shot`) és a lövésmennyiség (`shots_total`) külön-külön hogyan viszonyul egymáshoz.
+
+```{python}
+#| label: tbl-hypothesis-tests
+#| tbl-cap: "Klaszterezett (match_id) robusztus OLS (goal_diff) és Logit (is_win) becslések standardizált együtthatókkal"
+
+import statsmodels.api as sm
+
+hyp_cols = [
+    "ovr_diff",
+    "def_actions_per_opp_poss_min",
+    "passes_per_shot",
+    "xg_per_shot",
+    "shots_total",
+    "possession_pct",
+]
+sub_h = df[["is_win", "goal_diff", "match_id"] + hyp_cols].dropna().copy()
+for c in hyp_cols:
+    sub_h[c] = (sub_h[c] - sub_h[c].mean()) / sub_h[c].std()
+
+X_h = sm.add_constant(sub_h[hyp_cols])
+ols_h = sm.OLS(sub_h["goal_diff"], X_h).fit(cov_type="cluster", cov_kwds={"groups": sub_h["match_id"]})
+logit_h = sm.Logit(sub_h["is_win"], X_h).fit(disp=0, cov_type="cluster", cov_kwds={"groups": sub_h["match_id"]})
+
+ols_tbl = ols_h.summary2().tables[1]
+logit_tbl = logit_h.summary2().tables[1]
+
+hyp_rows = []
+for c in hyp_cols:
+    hyp_rows.append({
+        "Változó (1σ)": c,
+        "OLS Coef (goal_diff)": round(ols_tbl.loc[c, "Coef."], 3),
+        "OLS p-érték": f"{ols_tbl.loc[c, 'P>|z|']:.4f}",
+        "Logit Coef (is_win)": round(logit_tbl.loc[c, "Coef."], 3),
+        "Logit p-érték": f"{logit_tbl.loc[c, 'P>|z|']:.4f}",
+    })
+pd.DataFrame(hyp_rows)
+```
+
+---
+
+## Sikeres Játékstílus Index és Főkomponens-elemzés (PCA)
+
+Hogy ne csak egyedi mutatókat nézzünk külön-külön, **Főkomponens-elemzéssel (PCA)** megvizsgáltuk, milyen alapvető, egymástól független stílusdimenziókra bomlik a GOALS játékmenet (szigorúan az `ovr_diff` nélkül, tisztán a játékon belüli viselkedés alapján). Ezután képeztünk egy **0–100 skálájú Sikeres Játékstílus Indexet (`Playstyle Success Index`)**, és megnéztük az együttmozgását a győzelmi aránnyal, az `xg_diff`-fel és a `goal_diff`-fel.
+
+```{python}
+#| label: tbl-pca-loadings
+#| tbl-cap: "A játékstílus-mutatók PCA főkomponensei (magyarázott variancia és faktor-töltések)"
+
+from sklearn.decomposition import PCA
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+
+style_cols = [
+    "def_actions_per_opp_poss_min",
+    "possession_pct",
+    "tilt_pct",
+    "passes_per_shot",
+    "shots_per_possession_min",
+    "xt_per_possession_min",
+    "pass_completion_pct",
+    "pass_progressiveness",
+    "shots_inside_box_ratio",
+    "avg_recovery_time_seconds",
+]
+
+X_style_raw = df[style_cols].copy()
+X_style_imp = SimpleImputer(strategy="median").fit_transform(X_style_raw)
+X_style_std = StandardScaler().fit_transform(X_style_imp)
+
+pca = PCA(n_components=3, random_state=42)
+pcs = pca.fit_transform(X_style_std)
+
+# Orient PCs so positive values correlate positively with is_win for easier interpretation
+for j in range(3):
+    if np.corrcoef(pcs[:, j], df["is_win"].fillna(0))[0, 1] < 0:
+        pcs[:, j] *= -1
+        pca.components_[j, :] *= -1
+
+df["PC1"] = pcs[:, 0]
+df["PC2"] = pcs[:, 1]
+df["PC3"] = pcs[:, 2]
+
+loadings = pd.DataFrame(
+    pca.components_.T,
+    index=style_cols,
+    columns=[
+        f"PC1 ({100*pca.explained_variance_ratio_[0]:.1f}% var.)",
+        f"PC2 ({100*pca.explained_variance_ratio_[1]:.1f}% var.)",
+        f"PC3 ({100*pca.explained_variance_ratio_[2]:.1f}% var.)",
+    ],
+).round(3).reset_index().rename(columns={"index": "Játékstílus mutató"})
+loadings
+```
+
+```{python}
+#| label: tbl-style-index-quintiles
+#| tbl-cap: "A Sikeres Játékstílus Index (0–100) kvintiliseinek együttmozgása a győzelmi aránnyal, gólkülönbséggel és xG-különbséggel"
+
+# Playstyle Success Index purely from in-game style variables (no OVR/score leakage)
+logit_style = LogisticRegression(C=0.5, max_iter=1000, random_state=42)
+logit_style.fit(X_style_std, df["is_win"].astype(int))
+raw_index = logit_style.decision_function(X_style_std)
+# Min-max scale to 0-100
+df["playstyle_index"] = 100.0 * (raw_index - raw_index.min()) / (raw_index.max() - raw_index.min())
+
+corr_win = df["playstyle_index"].corr(df["is_win"])
+corr_gd = df["playstyle_index"].corr(df["goal_diff"])
+corr_xgd = df["playstyle_index"].corr(df["xg_diff"])
+
+df["index_kvintilis"] = pd.qcut(
+    df["playstyle_index"],
+    q=5,
+    labels=["1. Leggyengébb (0–20%)", "2. Alsó-közép (20–40%)", "3. Közép (40–60%)", "4. Felső-közép (60–80%)", "5. Elit stílus (80–100%)"],
+)
+
+q_tbl = (
+    df.groupby("index_kvintilis", observed=False)
+    .agg(
+        Meccsek=("is_win", "count"),
+        Átl_Index=("playstyle_index", lambda s: round(s.mean(), 1)),
+        Győzelmi_Arány=("is_win", lambda s: f"{100 * s.mean():.1f}%"),
+        Átl_Gólkül=("goal_diff", lambda s: round(s.mean(), 2)),
+        Átl_xG_kül=("xg_diff", lambda s: round(s.mean(), 2)),
+        Átl_OVR=("squad_ovr", lambda s: round(s.mean(), 1)),
+    )
+    .reset_index()
+)
+q_tbl
+```
+
+```{python}
+#| label: fig-style-index-comovement
+#| fig-cap: "A Sikeres Játékstílus Index együttmozgása a győzelmi aránnyal, a gólkülönbséggel és az xG-különbséggel"
+
+fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
+
+q_plot = df.groupby("index_kvintilis", observed=False).agg(
+    win_pct=("is_win", lambda s: 100 * s.mean()),
+    gd=("goal_diff", "mean"),
+    xgd=("xg_diff", "mean"),
+).reset_index()
+x_lbls = ["Q1", "Q2", "Q3", "Q4", "Q5"]
+
+axes[0].bar(x_lbls, q_plot["win_pct"], color="#2e8b57", alpha=0.85)
+axes[0].set_title(f"Győzelmi arány (%)\n(r = {corr_win:+.3f})")
+axes[0].set_ylim(0, 105)
+for i, v in enumerate(q_plot["win_pct"]):
+    axes[0].text(i, v + 2, f"{v:.0f}%", ha="center", fontsize=8.5)
+
+axes[1].scatter(df["playstyle_index"], df["goal_diff"], alpha=0.45, color="#3b7ddd", s=24)
+m1, b1 = np.polyfit(df["playstyle_index"], df["goal_diff"], 1)
+xs = np.linspace(0, 100, 100)
+axes[1].plot(xs, m1 * xs + b1, color="#d9534f", lw=2)
+axes[1].axhline(0, color="gray", ls="--", lw=0.8)
+axes[1].set_title(f"Gólkülönbség vs. Index\n(r = {corr_gd:+.3f})")
+axes[1].set_xlabel("Játékstílus Index (0–100)")
+axes[1].set_ylabel("Gólkülönbség")
+
+valid_xg = df.dropna(subset=["xg_diff"])
+axes[2].scatter(valid_xg["playstyle_index"], valid_xg["xg_diff"], alpha=0.45, color="#f0ad4e", s=24)
+m2, b2 = np.polyfit(valid_xg["playstyle_index"], valid_xg["xg_diff"], 1)
+axes[2].plot(xs, m2 * xs + b2, color="#d9534f", lw=2)
+axes[2].axhline(0, color="gray", ls="--", lw=0.8)
+axes[2].set_title(f"xG-különbség vs. Index\n(r = {corr_xgd:+.3f})")
+axes[2].set_xlabel("Játékstílus Index (0–100)")
+axes[2].set_ylabel("xG-különbség")
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| echo: false
+#| output: asis
+from IPython.display import Markdown
+display(Markdown(
+    f"A **Sikeres Játékstílus Index** szorosan mozog együtt mindhárom eredménymutatóval: "
+    f"a győzelmi aránnyal (`r = {corr_win:+.3f}`), a gólkülönbséggel (`r = {corr_gd:+.3f}`) "
+    f"és az xG-különbséggel (`r = {corr_xgd:+.3f}`)."
+))
+```
+
+---
+
+## Esettanulmány: `admex` mérkőzései, időbeli fejlődése és fejlesztési javaslatok
+
+Megvizsgáltuk a központi játékos, **`admex`** (`c2f22bf2-6dcb-4ac5-b9cc-b7cd2594ab21`) összes rögzített mérkőzését időrendben (`created_at` szerint), hogy lássuk, hogyan alakult a **Sikeres Játékstílus Indexe** és annak főbb összetevői, valamint hol van a legnagyobb mozgástere a fejlődésre.
+
+```{python}
+#| label: tbl-admex-overview
+#| tbl-cap: "admex összesített teljesítménye a minta elit (Q5) és átlagos szintjéhez viszonyítva"
+
+ADMEX_ID = "c2f22bf2-6dcb-4ac5-b9cc-b7cd2594ab21"
+admex_df = df[df["user_id"] == ADMEX_ID].sort_values("created_at").reset_index(drop=True)
+admex_df["match_seq"] = np.arange(1, len(admex_df) + 1)
+admex_df["match_dt"] = pd.to_datetime(admex_df["created_at"], unit="s", errors="coerce")
+admex_df["index_roll5"] = admex_df["playstyle_index"].rolling(5, min_periods=1).mean()
+
+elite_df = df[df["index_kvintilis"] == "5. Elit stílus (80–100%)"]
+
+comp_metrics = [
+    ("playstyle_index", "Sikeres Játékstílus Index (0–100)"),
+    ("is_win", "Győzelmi arány"),
+    ("goal_diff", "Átlagos gólkülönbség"),
+    ("xg_diff", "Átlagos xG-különbség"),
+    ("def_actions_per_opp_poss_min", "Védekezési intenzitás (def_actions_per_opp_poss_min)"),
+    ("passes_per_shot", "Passzok / lövés (passes_per_shot)"),
+    ("shots_per_possession_min", "Lövések / labdabirtoklási perc"),
+    ("xt_per_possession_min", "xT / labdabirtoklási perc"),
+    ("xg_per_shot", "Lövésminőség (xg_per_shot)"),
+    ("possession_pct", "Labdabirtoklás (%)"),
+]
+
+ov_rows = []
+for col, label in comp_metrics:
+    a_val = admex_df[col].mean()
+    e_val = elite_df[col].mean()
+    all_val = df[col].mean()
+    if col == "is_win":
+        ov_rows.append({
+            "Mutató": label,
+            "admex átlag": f"{100*a_val:.1f}%",
+            "Elit (Q5) átlag": f"{100*e_val:.1f}%",
+            "Teljes minta átlag": f"{100*all_val:.1f}%",
+        })
+    else:
+        ov_rows.append({
+            "Mutató": label,
+            "admex átlag": round(a_val, 2),
+            "Elit (Q5) átlag": round(e_val, 2),
+            "Teljes minta átlag": round(all_val, 2),
+        })
+pd.DataFrame(ov_rows)
+```
+
+```{python}
+#| label: fig-admex-timeline
+#| fig-cap: "admex Sikeres Játékstílus Indexének és főbb összetevőinek időbeli alakulása"
+
+fig, axes = plt.subplots(2, 2, figsize=(12, 7.5))
+
+# 1. Playstyle Index over time
+colors_w = ["#2e8b57" if w == 1 else "#d9534f" for w in admex_df["is_win"]]
+axes[0, 0].scatter(admex_df["match_seq"], admex_df["playstyle_index"], c=colors_w, s=45, zorder=3, label="Meccs (Zöld=Győzelem, Piros=Vereség/Dönt.)")
+axes[0, 0].plot(admex_df["match_seq"], admex_df["index_roll5"], color="#1f4e78", lw=2.2, label="5 meccses mozgóátlag")
+axes[0, 0].axhline(elite_df["playstyle_index"].mean(), color="#2e8b57", ls="--", lw=1, label="Elit (Q5) átlag")
+axes[0, 0].set_title(f"admex Stílusindex időben (N = {len(admex_df)} meccs)")
+axes[0, 0].set_xlabel("Időrendi meccssorszám")
+axes[0, 0].set_ylabel("Játékstílus Index (0–100)")
+axes[0, 0].set_ylim(0, 105)
+axes[0, 0].legend(fontsize=8)
+
+# 2. Defensive intensity over time
+axes[0, 1].plot(admex_df["match_seq"], admex_df["def_actions_per_opp_poss_min"], marker="o", ms=4, alpha=0.55, color="#3b7ddd")
+axes[0, 1].plot(admex_df["match_seq"], admex_df["def_actions_per_opp_poss_min"].rolling(5, min_periods=1).mean(), color="#1f4e78", lw=2)
+axes[0, 1].axhline(elite_df["def_actions_per_opp_poss_min"].mean(), color="#2e8b57", ls="--", lw=1, label="Elit (Q5) átlag")
+axes[0, 1].set_title("Védekezési intenzitás időben\n(def_actions_per_opp_poss_min)")
+axes[0, 1].set_xlabel("Időrendi meccssorszám")
+axes[0, 1].legend(fontsize=8)
+
+# 3. Passes per shot over time
+axes[1, 0].plot(admex_df["match_seq"], admex_df["passes_per_shot"].clip(upper=40), marker="o", ms=4, alpha=0.55, color="#e67e22")
+axes[1, 0].plot(admex_df["match_seq"], admex_df["passes_per_shot"].clip(upper=40).rolling(5, min_periods=1).mean(), color="#a04000", lw=2)
+axes[1, 0].axhline(elite_df["passes_per_shot"].mean(), color="#2e8b57", ls="--", lw=1, label="Elit (Q5) átlag (alacsonyabb = jobb)")
+axes[1, 0].set_title("Passzok / lövés időben (passes_per_shot)")
+axes[1, 0].set_xlabel("Időrendi meccssorszám")
+axes[1, 0].legend(fontsize=8)
+
+# 4. Shots & xT per possession minute over time
+axes[1, 1].plot(admex_df["match_seq"], admex_df["shots_per_possession_min"].rolling(5, min_periods=1).mean(), color="#2e8b57", lw=2, label="Lövések / birtoklási perc (5-meccs átl.)")
+axes[1, 1].plot(admex_df["match_seq"], admex_df["xt_per_possession_min"].rolling(5, min_periods=1).mean(), color="#8e44ad", lw=2, label="xT / birtoklási perc (5-meccs átl.)")
+axes[1, 1].set_title("Támadó tempó és veszélytermelés időben")
+axes[1, 1].set_xlabel("Időrendi meccssorszám")
+axes[1, 1].legend(fontsize=8)
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-admex-sensitivity
+#| tbl-cap: "admex legnagyobb potenciállal bíró (legérzékenyebb) fejlesztési területei a Logit stílusmodell súlyai alapján"
+
+# Compute sensitivity = |logit_coef| * gap_to_elite_in_std_units (in the winning direction)
+sens_rows = []
+for i, col in enumerate(style_cols):
+    coef = float(logit_style.coef_[0][i])
+    col_mean = float(df[col].mean())
+    col_std = float(df[col].std()) if float(df[col].std()) > 0 else 1.0
+    admex_z = (float(admex_df[col].mean()) - col_mean) / col_std
+    elite_z = (float(elite_df[col].mean()) - col_mean) / col_std
+    # Expected logit gain if admex moves from current mean to Elite (Q5) mean
+    logit_gain = coef * (elite_z - admex_z)
+    sens_rows.append({
+        "Mutató": col,
+        "admex átlag": round(float(admex_df[col].mean()), 2),
+        "Elit (Q5) átlag": round(float(elite_df[col].mean()), 2),
+        "Stílus súly (1σ)": round(coef, 3),
+        "Várható nyerési potenciál (Δ Logit)": round(logit_gain, 3),
+    })
+
+sens_df = pd.DataFrame(sens_rows).sort_values("Várható nyerési potenciál (Δ Logit)", ascending=False)
+sens_df
+```
+
+```{python}
+#| echo: false
+#| output: asis
+top3 = sens_df.head(3).to_dict("records")
+display(Markdown(
+    f"**Mit érdemes változtatnia `admex`-nek az adatok alapján?**\n\n"
+    f"1. **`{top3[0]['Mutató']}`** (várható hatás: `+{top3[0]['Várható nyerési potenciál (Δ Logit)']:.3f}` logit): "
+    f"jelenlegi átlaga `{top3[0]['admex átlag']}`, míg az elit (Q5) szint `{top3[0]['Elit (Q5) átlag']}` — ez adja a legnagyobb azonnali előrelépést.\n"
+    f"2. **`{top3[1]['Mutató']}`** (várható hatás: `+{top3[1]['Várható nyerési potenciál (Δ Logit)']:.3f}` logit): "
+    f"jelenlegi átlaga `{top3[1]['admex átlag']}` vs. elit `{top3[1]['Elit (Q5) átlag']}`.\n"
+    f"3. **`{top3[2]['Mutató']}`** (várható hatás: `+{top3[2]['Várható nyerési potenciál (Δ Logit)']:.3f}` logit): "
+    f"jelenlegi átlaga `{top3[2]['admex átlag']}` vs. elit `{top3[2]['Elit (Q5) átlag']}`."
+))
+```
+
+---
+
+## Összegzés és gyakorlati tanácsok
+
+```{python}
+#| echo: false
+#| output: asis
+display(Markdown(
+    f"A **{n_matches} mérkőzés** (**{n_team_rows} csapat-meccs megfigyelés**) alapján egyértelműen kirajzolódik, "
+    f"mit érdemes csinálni a GOALS-ban, ha többet akarsz nyerni:\n\n"
+    f"1. **Légy agresszív labda nélkül:** Törekedj magas labda nélküli védekezési intenzitásra (`def_actions_per_opp_poss_min`). Ne csak várj a tizenhatos előtt — támadd le a labdást és zárd le a passzsávokat!\n"
+    f"2. **Játssz direktben, ne passzolgass feleslegesen:** Minél kevesebb passzból juss el lövésig (`passes_per_shot` legyen alacsony), és használd ki a labdacipelésben (`xt_carry`) rejlő területnyerést.\n"
+    f"3. **Alakíts ki területi fölényt (`tilt_pct`):** Szorítsd be az ellenfelet a saját harmadába, és lőj sokat a tizenhatoson belülről.\n\n"
+    f"### Módszertani korlátok\n"
+    f"- A minta **{n_matches} meccsből** áll, amelyek egy központi játékos (`admex`) és ellenfelei hálózatából származnak (BFS mintavétel). A jövőben érdemes teljesen független toplistás játékosok meccseivel is bővíteni az adatbázist.\n"
+    f"- A meccs előtti tapasztalat (`pre_match_played`, `pre_match_win_rate`) az `/api/game-sessions` végpont által visszaadott legutóbbi meccsekre és a `user_stats` rangsorolt statisztikáira támaszkodik."
+))
+```

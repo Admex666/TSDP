@@ -10,25 +10,25 @@
 
 | Model | CV Accuracy | CV ROC-AUC |
 | --- | ---: | ---: |
-| LogisticRegression | 0.825 | 0.907 |
-| RandomForest | 0.820 | 0.910 |
-| GradientBoosting | 0.840 | 0.909 |
+| LogisticRegression | 0.810 | 0.908 |
+| RandomForest | 0.850 | 0.936 |
+| GradientBoosting | 0.840 | 0.932 |
 
 ### Target: `goal_diff`
 
 | Model | CV R² | CV MAE | CV RMSE |
 | --- | ---: | ---: | ---: |
-| Ridge | 0.548 | 2.010 | 2.513 |
-| RandomForest | 0.505 | 2.076 | 2.629 |
-| GradientBoosting | 0.559 | 1.946 | 2.481 |
+| Ridge | 0.540 | 1.977 | 2.534 |
+| RandomForest | 0.608 | 1.809 | 2.341 |
+| GradientBoosting | 0.627 | 1.766 | 2.282 |
 
 ### Target: `xg_diff`
 
 | Model | CV R² | CV MAE | CV RMSE |
 | --- | ---: | ---: | ---: |
-| Ridge | 0.627 | 1.354 | 1.717 |
-| RandomForest | 0.492 | 1.609 | 2.004 |
-| GradientBoosting | 0.592 | 1.410 | 1.795 |
+| Ridge | 0.724 | 1.165 | 1.476 |
+| RandomForest | 0.573 | 1.456 | 1.836 |
+| GradientBoosting | 0.642 | 1.294 | 1.681 |
 
 ## 2. Top Playstyle Features (Controlling for `squad_ovr`)
 
@@ -36,46 +36,46 @@
 
 | Rank | Feature | Std Linear Coef | RF Importance | GB Importance | Combined Score |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | `possession_pct` | +0.864 | 0.188 | 0.298 | 0.827 |
-| 2 | `shots_total` | +1.792 | 0.128 | 0.204 | 0.788 |
-| 3 | `xg_per_shot` | +1.055 | 0.077 | 0.073 | 0.414 |
-| 4 | `pass_completion_pct` | +0.663 | 0.049 | 0.086 | 0.307 |
-| 5 | `pass_progressiveness` | +0.796 | 0.034 | 0.081 | 0.300 |
-| 6 | `shot_accuracy` | +0.940 | 0.033 | 0.026 | 0.263 |
-| 7 | `tilt_pct` | +0.645 | 0.066 | 0.024 | 0.263 |
-| 8 | `shots_inside_box_ratio` | +0.309 | 0.062 | 0.075 | 0.251 |
-| 9 | `xt_carry` | -0.224 | 0.091 | 0.012 | 0.216 |
-| 10 | `verticality_pct` | +0.531 | 0.019 | 0.049 | 0.187 |
+| 1 | `def_actions_per_opp_poss_min` | +1.233 | 0.117 | 0.273 | 0.946 |
+| 2 | `possession_pct` | +1.471 | 0.091 | 0.106 | 0.723 |
+| 3 | `passes_per_shot` | -0.865 | 0.078 | 0.127 | 0.573 |
+| 4 | `shots_per_possession_min` | +0.854 | 0.077 | 0.092 | 0.527 |
+| 5 | `ovr_diff` | +0.714 | 0.071 | 0.092 | 0.476 |
+| 6 | `shots_total` | +0.874 | 0.058 | 0.010 | 0.378 |
+| 7 | `xg_per_shot` | +0.889 | 0.033 | 0.020 | 0.321 |
+| 8 | `avg_recovery_time_seconds` | +1.006 | 0.025 | 0.002 | 0.303 |
+| 9 | `shot_accuracy` | +1.047 | 0.016 | 0.006 | 0.291 |
+| 10 | `shots_inside_box_ratio` | +0.522 | 0.026 | 0.056 | 0.261 |
 
 ### Top Drivers of `goal_diff`
 
 | Rank | Feature | Std Linear Coef | RF Importance | GB Importance | Combined Score |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | `shots_total` | +2.411 | 0.275 | 0.263 | 1.000 |
-| 2 | `possession_pct` | +0.135 | 0.265 | 0.221 | 0.619 |
-| 3 | `xg_per_shot` | +1.206 | 0.084 | 0.120 | 0.421 |
-| 4 | `pass_completion_pct` | +0.744 | 0.056 | 0.087 | 0.280 |
-| 5 | `defensive_actions` | -1.549 | 0.017 | 0.029 | 0.272 |
-| 6 | `tilt_pct` | +0.697 | 0.047 | 0.068 | 0.239 |
-| 7 | `verticality_pct` | +0.855 | 0.038 | 0.055 | 0.234 |
-| 8 | `interceptions` | +1.262 | 0.016 | 0.009 | 0.205 |
-| 9 | `shot_accuracy` | +0.684 | 0.014 | 0.021 | 0.138 |
-| 10 | `tackles_successful` | +0.863 | 0.006 | 0.005 | 0.133 |
+| 1 | `def_actions_per_opp_poss_min` | +1.341 | 0.250 | 0.237 | 0.906 |
+| 2 | `passes_per_shot` | -1.527 | 0.197 | 0.149 | 0.744 |
+| 3 | `shots_per_possession_min` | -0.224 | 0.161 | 0.164 | 0.484 |
+| 4 | `shots_total` | +1.871 | 0.009 | 0.007 | 0.356 |
+| 5 | `xt_per_possession_min` | +0.833 | 0.081 | 0.063 | 0.345 |
+| 6 | `avg_recovery_time_seconds` | +1.259 | 0.005 | 0.009 | 0.243 |
+| 7 | `ovr_diff` | +0.676 | 0.044 | 0.039 | 0.235 |
+| 8 | `xg_per_shot` | +0.774 | 0.018 | 0.033 | 0.209 |
+| 9 | `defensive_actions` | -1.135 | 0.003 | 0.001 | 0.208 |
+| 10 | `possession_pct` | +0.196 | 0.048 | 0.060 | 0.184 |
 
 ### Top Drivers of `xg_diff`
 
 | Rank | Feature | Std Linear Coef | RF Importance | GB Importance | Combined Score |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | `shots_total` | +1.601 | 0.376 | 0.395 | 1.000 |
-| 2 | `tilt_pct` | +0.607 | 0.245 | 0.175 | 0.491 |
-| 3 | `possession_pct` | +0.906 | 0.129 | 0.146 | 0.427 |
-| 4 | `progressive_passes_completed` | -0.944 | 0.010 | 0.014 | 0.218 |
-| 5 | `pass_progressiveness` | +0.607 | 0.025 | 0.027 | 0.171 |
-| 6 | `avg_recovery_time_seconds` | +0.670 | 0.012 | 0.015 | 0.163 |
-| 7 | `verticality_pct` | +0.409 | 0.027 | 0.061 | 0.160 |
-| 8 | `pass_completion_pct` | +0.478 | 0.028 | 0.029 | 0.149 |
-| 9 | `interceptions` | +0.575 | 0.012 | 0.010 | 0.138 |
-| 10 | `tackles_successful` | +0.485 | 0.008 | 0.008 | 0.115 |
+| 1 | `def_actions_per_opp_poss_min` | +1.398 | 0.160 | 0.205 | 0.847 |
+| 2 | `shots_per_possession_min` | +0.600 | 0.219 | 0.254 | 0.810 |
+| 3 | `xt_per_possession_min` | +0.483 | 0.136 | 0.079 | 0.426 |
+| 4 | `ovr_diff` | +0.512 | 0.068 | 0.108 | 0.369 |
+| 5 | `passes_per_shot` | -0.512 | 0.139 | 0.026 | 0.368 |
+| 6 | `avg_recovery_time_seconds` | +1.347 | 0.006 | 0.017 | 0.353 |
+| 7 | `shots_total` | +0.714 | 0.047 | 0.071 | 0.335 |
+| 8 | `possession_pct` | +0.507 | 0.053 | 0.075 | 0.301 |
+| 9 | `xt_per_pass` | -0.625 | 0.015 | 0.013 | 0.188 |
+| 10 | `tilt_pct` | +0.202 | 0.045 | 0.027 | 0.153 |
 
 ## 3. Playstyle Archetypes (K-Means Clustering)
 

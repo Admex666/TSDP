@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from playwright.async_api import async_playwright
 
-DB_PATH = Path("goals_analytics.db")
+DB_PATH = Path(__file__).resolve().parent.parent / "data" / "goals_analytics.db"
 
 def init_db(conn: sqlite3.Connection):
     conn.executescript("""

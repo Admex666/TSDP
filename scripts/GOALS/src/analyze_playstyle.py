@@ -40,13 +40,35 @@ from sklearn.preprocessing import StandardScaler
 
 from build_features import DEFAULT_DB_PATH, DEFAULT_OUTPUT_PATH, build_modeling_dataset
 
-BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_IMPORTANCE_PATH = BASE_DIR / "feature_importance.csv"
-DEFAULT_REPORT_PATH = BASE_DIR / "playstyle_report.md"
+ROOT_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT_DIR / "data"
+REPORTS_DIR = ROOT_DIR / "reports"
+DEFAULT_IMPORTANCE_PATH = DATA_DIR / "feature_importance.csv"
+DEFAULT_REPORT_PATH = REPORTS_DIR / "playstyle_report.md"
 
 BASE_PLAYSTYLE_FEATURES = [
+    # Control variables (squad quality, opponent gap, pre-match experience/form, home advantage)
     "squad_ovr",
+    "ovr_diff",
+    "pac_diff",
+    "def_diff",
+    "is_home",
+    "pre_match_played",
+    "pre_match_win_rate",
+    "pre_match_recent5_win_rate",
+    "pre_match_played_diff",
+    "pre_match_win_rate_diff",
+    "user_skill_rating",
+    "skill_rating_diff",
+    # Tactical & formation structure
     "defensive_depth",
+    "form_defenders",
+    "form_midfielders",
+    "form_attackers",
+    "num_wide_players",
+    "num_central_mids",
+    "formation_width_ratio",
+    # Volume & territory
     "possession_pct",
     "pass_completion_pct",
     "progressive_passes_completed",
@@ -56,6 +78,17 @@ BASE_PLAYSTYLE_FEATURES = [
     "xt_pass",
     "xt_carry",
     "xt_pass_share",
+    # Tempo & efficiency ratios
+    "passes_per_min_possession",
+    "passes_per_match_min",
+    "passes_per_shot",
+    "prog_passes_per_shot",
+    "xt_per_pass",
+    "xt_per_possession_min",
+    "shots_per_possession_min",
+    "def_actions_per_opp_poss_min",
+    "counter_attack_share",
+    # Shooting & defending
     "shots_total",
     "shots_inside_box_ratio",
     "xg_per_shot",
