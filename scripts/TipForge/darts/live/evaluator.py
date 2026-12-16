@@ -114,6 +114,8 @@ class EvaluatedMatch:
     best_side: str  # "HOME" | "AWAY" | "NONE"
     best_edge: float | None
     comeback_flag: str  # "" | "HOME: Balszerencsés tömegelő" | "AWAY: Balszerencsés tömegelő"
+    home_prior_known: bool = True
+    away_prior_known: bool = True
 
 
 class LiveEvaluator:
@@ -147,31 +149,71 @@ class LiveEvaluator:
             except Exception:
                 self.inplay_models = {}
 
+    @staticmethod
+    def _pick_best_prior(candidates: list[dict[str, Any]]) -> dict[str, Any] | None:
+        if not candidates:
+            return None
+        return max(
+            candidates,
+            key=lambda rec: (1 if rec.get("tier") == "pdc" else 0, int(rec.get("matches_played", 0) or 0)),
+        )
+
+    def _lookup_prior_record(self, player_name: str) -> dict[str, Any] | None:
+        """Resolve a player prior by full name, multi-word surname, or abbreviated name."""
+        norm = normalize_player_name(player_name)
+        if not norm:
+            return None
+
+        # 1. Direct normalized key match ("cullen", "van gerwen", or full name if stored)
+        if norm in self.player_priors:
+            return self.player_priors[norm]
+
+        tokens = norm.split()
+        # 2. Full name -> surname suffix lookup ("Joe Cullen" -> "cullen", "Michael van Gerwen" -> "van gerwen")
+        for start_idx in range(1, len(tokens)):
+            suffix = " ".join(tokens[start_idx:])
+            if suffix in self.player_priors:
+                return self.player_priors[suffix]
+
+        # 3. Surname + initial format ("Kist C." -> "kist", "van Veen G." -> "van veen")
+        if len(tokens) >= 2 and len(tokens[-1]) == 1:
+            prefix = " ".join(tokens[:-1])
+            if prefix in self.player_priors:
+                return self.player_priors[prefix]
+
+        # 4. Fallback against full-name keys if present in cache, preferring PDC tier
+        matches = [v for k, v in self.player_priors.items() if _names_match(norm, k)]
+        return self._pick_best_prior(matches)
+
+    def get_player_prior_with_status(self, player_name: str) -> tuple[dict[str, float], bool]:
+        """Return ``(priors_dict, prior_found)`` for a player, with neutral fallback."""
+        prior = self._lookup_prior_record(player_name)
+        if prior is None:
+            return (
+                {
+                    "ema_ppr": DEFAULT_PRIOR_PPR,
+                    "ema_tomegeles": DEFAULT_PRIOR_PHASE,
+                    "ema_setup": DEFAULT_PRIOR_PHASE,
+                    "ema_kiszallo": DEFAULT_PRIOR_PHASE,
+                    "ema_befejezes": DEFAULT_PRIOR_PHASE,
+                },
+                False,
+            )
+        return (
+            {
+                "ema_ppr": float(prior.get("ema_ppr", DEFAULT_PRIOR_PPR)),
+                "ema_tomegeles": float(prior.get("ema_tomegeles", DEFAULT_PRIOR_PHASE)),
+                "ema_setup": float(prior.get("ema_setup", DEFAULT_PRIOR_PHASE)),
+                "ema_kiszallo": float(prior.get("ema_kiszallo", DEFAULT_PRIOR_PHASE)),
+                "ema_befejezes": float(prior.get("ema_befejezes", DEFAULT_PRIOR_PHASE)),
+            },
+            True,
+        )
+
     def get_player_prior(self, player_name: str) -> dict[str, float]:
         """Return pre-match EMA priors for a player, with neutral fallback."""
-        norm = normalize_player_name(player_name)
-        prior = self.player_priors.get(norm)
-        if prior is None:
-            # Try last-name + initial fallback
-            for k, v in self.player_priors.items():
-                if _names_match(norm, k):
-                    prior = v
-                    break
-        if prior is None:
-            return {
-                "ema_ppr": DEFAULT_PRIOR_PPR,
-                "ema_tomegeles": DEFAULT_PRIOR_PHASE,
-                "ema_setup": DEFAULT_PRIOR_PHASE,
-                "ema_kiszallo": DEFAULT_PRIOR_PHASE,
-                "ema_befejezes": DEFAULT_PRIOR_PHASE,
-            }
-        return {
-            "ema_ppr": float(prior.get("ema_ppr", DEFAULT_PRIOR_PPR)),
-            "ema_tomegeles": float(prior.get("ema_tomegeles", DEFAULT_PRIOR_PHASE)),
-            "ema_setup": float(prior.get("ema_setup", DEFAULT_PRIOR_PHASE)),
-            "ema_kiszallo": float(prior.get("ema_kiszallo", DEFAULT_PRIOR_PHASE)),
-            "ema_befejezes": float(prior.get("ema_befejezes", DEFAULT_PRIOR_PHASE)),
-        }
+        prior, _ = self.get_player_prior_with_status(player_name)
+        return prior
 
     def _predict_probs(
         self,
@@ -182,37 +224,55 @@ class LiveEvaluator:
         phase_diffs: dict[str, float],
     ) -> tuple[float, float]:
         """Predict ``(p_phase_home, p_ppr_home)`` using cached logistic models or fallback."""
-        # Try cached model if available
-        models_map = self.inplay_models.get("match_leg_models") or self.inplay_models.get("models") or {}
-        if isinstance(models_map, dict) and models_map:
-            bucket_key = str(max(1, min(8, total_legs)))
-            bucket = models_map.get(bucket_key) or models_map.get("default")
-            if isinstance(bucket, dict):
-                p_phase = self._score_cached_logistic(
-                    bucket.get("state_phase_ppr") or bucket.get("state_phase"),
-                    leg_diff=leg_diff,
-                    ppr_diff=ppr_diff,
-                    phase_diffs=phase_diffs,
-                )
-                p_ppr = self._score_cached_logistic(
-                    bucket.get("state_ppr"),
-                    leg_diff=leg_diff,
-                    ppr_diff=ppr_diff,
-                    phase_diffs=phase_diffs,
-                )
-                if p_phase is not None and p_ppr is not None:
-                    return p_phase, p_ppr
+        by_leg = (
+            self.inplay_models.get("by_leg")
+            or self.inplay_models.get("match_leg_models")
+            or self.inplay_models.get("models")
+            or {}
+        )
+        unified = self.inplay_models.get("unified")
 
-        # Clean calibrated logistic fallback aligned with ADR-003 betas
-        score_component = 0.55 * float(leg_diff) + 1.15 * float(set_diff)
-        ppr_logit = score_component + 0.055 * ppr_diff
-        phase_logit = (
-            score_component
-            + 0.032 * phase_diffs["tomegeles"]
-            + 0.022 * phase_diffs["setup"]
-            + 0.018 * phase_diffs["kiszallo"]
-            + 0.020 * phase_diffs["befejezes"]
-            + 0.020 * ppr_diff
+        candidates: list[dict[str, Any]] = []
+        if isinstance(by_leg, dict) and by_leg:
+            bucket_key = str(max(1, min(8, total_legs)))
+            bucket = by_leg.get(bucket_key) or by_leg.get("default")
+            if isinstance(bucket, dict):
+                candidates.append(bucket)
+        if isinstance(unified, dict):
+            candidates.append(unified)
+
+        for bucket in candidates:
+            p_phase = self._score_cached_logistic(
+                bucket.get("state_phase_ppr") or bucket.get("state_phase"),
+                leg_diff=leg_diff,
+                total_legs=total_legs,
+                ppr_diff=ppr_diff,
+                phase_diffs=phase_diffs,
+            )
+            p_ppr = self._score_cached_logistic(
+                bucket.get("state_ppr"),
+                leg_diff=leg_diff,
+                total_legs=total_legs,
+                ppr_diff=ppr_diff,
+                phase_diffs=phase_diffs,
+            )
+            if p_phase is not None and p_ppr is not None:
+                return p_phase, p_ppr
+
+        # Clamped calibrated logistic fallback (used only when no model cache is loaded)
+        score_component = 0.55 * float(leg_diff) + 0.65 * float(set_diff)
+        ppr_logit = max(-3.5, min(3.5, score_component + 0.055 * ppr_diff))
+        phase_logit = max(
+            -3.5,
+            min(
+                3.5,
+                score_component
+                + 0.032 * phase_diffs["tomegeles"]
+                + 0.022 * phase_diffs["setup"]
+                + 0.018 * phase_diffs["kiszallo"]
+                + 0.020 * phase_diffs["befejezes"]
+                + 0.020 * ppr_diff,
+            ),
         )
         return _sigmoid(phase_logit), _sigmoid(ppr_logit)
 
@@ -222,6 +282,7 @@ class LiveEvaluator:
         leg_diff: int,
         ppr_diff: float,
         phase_diffs: dict[str, float],
+        total_legs: int = 0,
     ) -> float | None:
         if not isinstance(model_spec, dict):
             return None
@@ -233,6 +294,8 @@ class LiveEvaluator:
 
         feat_map = {
             "leg_diff": float(leg_diff),
+            "abs_leg_diff": float(abs(leg_diff)),
+            "legs_played": float(max(0, total_legs)),
             "live_match_ppr_diff": float(ppr_diff),
             "live_tomegeles_diff": float(phase_diffs["tomegeles"]),
             "live_setup_diff": float(phase_diffs["setup"]),
@@ -269,8 +332,8 @@ class LiveEvaluator:
         tippmix_matches: list[TippmixMatchOdds] | None = None,
     ) -> EvaluatedMatch:
         """Compute Bayesian live phase indices, probabilities, market edges, and comeback flag."""
-        h_prior = self.get_player_prior(event.home_player)
-        a_prior = self.get_player_prior(event.away_player)
+        h_prior, home_prior_known = self.get_player_prior_with_status(event.home_player)
+        a_prior, away_prior_known = self.get_player_prior_with_status(event.away_player)
 
         h_visits = event.home_stats.visits
         a_visits = event.away_stats.visits
@@ -357,6 +420,8 @@ class LiveEvaluator:
             best_side=best_side,
             best_edge=round(best_edge, 4) if best_edge is not None else None,
             comeback_flag=comeback_flag,
+            home_prior_known=home_prior_known,
+            away_prior_known=away_prior_known,
         )
 
     def evaluate_all(

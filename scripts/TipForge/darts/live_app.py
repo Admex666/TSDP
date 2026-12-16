@@ -301,8 +301,17 @@ def main() -> None:
         st.header("🎯 Vezérlőpult")
 
         prior_count = len(evaluator.player_priors)
-        model_count = len(evaluator.inplay_models.get("match_leg_models") or evaluator.inplay_models.get("models") or {})
-        st.caption(f"Betöltött priorok: **{prior_count}** játékos | In-play modellek: **{model_count}**")
+        by_leg_models = (
+            evaluator.inplay_models.get("by_leg")
+            or evaluator.inplay_models.get("match_leg_models")
+            or evaluator.inplay_models.get("models")
+            or {}
+        )
+        n_leg_models = len(by_leg_models) if isinstance(by_leg_models, dict) else 0
+        has_unified = isinstance(evaluator.inplay_models.get("unified"), dict)
+        model_count = n_leg_models + (1 if has_unified else 0)
+        model_detail = f"{model_count} ({n_leg_models} leg + unified)" if (n_leg_models > 0 and has_unified) else str(model_count)
+        st.caption(f"Betöltött priorok: **{prior_count}** játékos | In-play modellek: **{model_detail}**")
 
         st.divider()
         auto_refresh = st.toggle("Auto-frissítés (25 mp)", value=False)

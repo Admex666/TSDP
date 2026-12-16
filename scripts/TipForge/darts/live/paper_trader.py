@@ -81,6 +81,10 @@ def record_paper_bets(
     new_rows: list[dict[str, Any]] = []
 
     for m in evaluated:
+        # Guard against artificial pre-match edges when either player falls back to neutral priors
+        if not m.is_live and not (m.home_prior_known and m.away_prior_known):
+            continue
+
         side = _norm_side(m.best_side)
         if m.best_edge is None or m.best_edge < min_edge or side not in ("home", "away"):
             continue

@@ -327,19 +327,25 @@ def parse_point_by_point(
     for set_obj in sets_list:
         set_num = int(set_obj.get("set", 1))
         legs_list = set_obj.get("legs") or []
+        set_home_from_pts = 0
+        set_away_from_pts = 0
+        set_home_from_score = 0
+        set_away_from_score = 0
+
         for leg_obj in legs_list:
             leg_num = int(leg_obj.get("leg", 1))
             leg_score = leg_obj.get("score") or {}
             if leg_score:
-                h_sc = int(leg_score.get("homeScore", 0))
-                a_sc = int(leg_score.get("awayScore", 0))
-                curr_home_legs = max(curr_home_legs, h_sc)
-                curr_away_legs = max(curr_away_legs, a_sc)
+                h_sc = int(leg_score.get("homeScore", 0) or 0)
+                a_sc = int(leg_score.get("awayScore", 0) or 0)
+                set_home_from_score = max(set_home_from_score, h_sc)
+                set_away_from_score = max(set_away_from_score, a_sc)
 
             points = _normalize_points_order(leg_obj.get("points") or [])
             prev_home = 501
             prev_away = 501
             leg_finished = False
+            leg_winner = ""
 
             for pt in points:
                 is_home = bool(pt.get("isHome", False))
@@ -360,6 +366,7 @@ def parse_point_by_point(
 
                 if new_pt == 0:
                     leg_finished = True
+                    leg_winner = side
 
                 phase, phase_score = score_single_turn(prev_score, turn_score, new_pt, ref_stats=ref_stats)
                 turns.append(
@@ -383,6 +390,13 @@ def parse_point_by_point(
 
             if leg_finished:
                 completed_legs += 1
+                if leg_winner == "home":
+                    set_home_from_pts += 1
+                elif leg_winner == "away":
+                    set_away_from_pts += 1
+
+        curr_home_legs += max(set_home_from_pts, set_home_from_score)
+        curr_away_legs += max(set_away_from_pts, set_away_from_score)
 
     for stats in (home_stats, away_stats):
         if stats.total_darts > 0:
@@ -392,6 +406,15 @@ def parse_point_by_point(
             stats.phase_means[ph] = (stats.phase_sums[ph] / cnt) if cnt > 0 else 50.0
 
     return turns, home_stats, away_stats, completed_legs, curr_home_legs, curr_away_legs
+
+
+def _sum_period_scores(score_dict: dict[str, Any]) -> int:
+    """Sum ``period1``, ``period2``, ... leg counts from a SofaScore score dict."""
+    total = 0
+    for key, val in score_dict.items():
+        if key.startswith("period") and key[6:].isdigit():
+            total += int(val or 0)
+    return total
 
 
 def parse_event_state(
@@ -416,9 +439,9 @@ def parse_event_state(
 
     home_sets = int(home_sc.get("current", 0) or 0)
     away_sets = int(away_sc.get("current", 0) or 0)
-    # SofaScore puts current set's legs in period1/period2... or pointByPoint leg scores
-    home_legs = pbp_h_legs if pbp_h_legs or pbp_a_legs else int(home_sc.get("period1", 0) or 0)
-    away_legs = pbp_a_legs if pbp_h_legs or pbp_a_legs else int(away_sc.get("period1", 0) or 0)
+    # SofaScore puts per-set legs in period1/period2... or pointByPoint leg scores; sum across all sets
+    home_legs = pbp_h_legs if (pbp_h_legs or pbp_a_legs) else _sum_period_scores(home_sc)
+    away_legs = pbp_a_legs if (pbp_h_legs or pbp_a_legs) else _sum_period_scores(away_sc)
     total_legs = max(completed_legs, home_legs + away_legs)
 
     return SofaScoreEventState(

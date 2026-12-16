@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
+import math
 from pathlib import Path
 import tempfile
 
 from live.evaluator import LiveEvaluator, append_live_log, normalize_player_name
 from live.notifier import AlertTracker, dispatch_alerts
+from live.paper_trader import record_paper_bets
 from live.sofascore_live import classify_turn_phase, parse_event_state, parse_point_by_point
 from live.tippmix_live import TippmixMatchOdds
 
@@ -159,3 +162,166 @@ def test_alert_tracker_deduplication() -> None:
     sent2 = dispatch_alerts([res], tracker=tracker, min_edge=0.05, dry_run=True)
     assert len(sent1) == 1
     assert len(sent2) == 0  # Deduplicated for same (event_id, side, leg_count)
+
+
+def test_snapshot_cullen_morris_cumulative_legs_d3() -> None:
+    snap_dir = Path("data/live/snapshots/2026-12-11_cullen-morris")
+    ev_json = json.loads((snap_dir / "sofascore_event_17642407.json").read_text(encoding="utf-8"))
+    pbp_json = json.loads((snap_dir / "sofascore_point_by_point_17642407.json").read_text(encoding="utf-8"))
+
+    state = parse_event_state(ev_json, pbp_json)
+    assert state.home_sets == 2
+    assert state.away_sets == 0
+    assert state.home_legs == 6
+    assert state.away_legs == 3
+    assert state.total_legs_completed == 9
+
+    # Without point-by-point, period1 + period2 should still accumulate across sets
+    state_no_pbp = parse_event_state(ev_json, None)
+    assert state_no_pbp.home_legs == 6
+    assert state_no_pbp.away_legs == 2
+
+
+def test_player_prior_lookup_d2() -> None:
+    evaluator = LiveEvaluator()
+    cullen_prior, cullen_ok = evaluator.get_player_prior_with_status("Joe Cullen")
+    morris_prior, morris_ok = evaluator.get_player_prior_with_status("Tommy Morris")
+    mvg_prior, mvg_ok = evaluator.get_player_prior_with_status("Michael van Gerwen")
+    littler_prior, littler_ok = evaluator.get_player_prior_with_status("Littler, Luke")
+    unk_prior, unk_ok = evaluator.get_player_prior_with_status("Unknown Qualifier XYZ")
+
+    assert cullen_ok and 88.0 < cullen_prior["ema_ppr"] < 89.0
+    assert morris_ok and 73.0 < morris_prior["ema_ppr"] < 74.0
+    assert mvg_ok and mvg_prior["ema_ppr"] > 95.0
+    assert littler_ok and littler_prior["ema_ppr"] > 100.0
+    assert not unk_ok and unk_prior["ema_ppr"] == 82.0
+
+    # Synthetic surname collision check: bare "Smith" must not silently merge two Smiths
+    with tempfile.TemporaryDirectory() as tmp:
+        priors_file = Path(tmp) / "priors.json"
+        priors_file.write_text(
+            json.dumps(
+                {
+                    "players": {
+                        "john smith": {"ema_ppr": 70.0, "tier": "wdf", "matches_played": 5},
+                        "michael smith": {"ema_ppr": 95.0, "tier": "pdc", "matches_played": 40},
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        ev = LiveEvaluator(priors_path=priors_file, models_path=Path("nonexistent_models.json"))
+        _, bare_ok = ev.get_player_prior_with_status("Smith")
+        m_prior, m_ok = ev.get_player_prior_with_status("M. Smith")
+        assert not bare_ok
+        assert m_ok and m_prior["ema_ppr"] == 95.0
+
+
+def test_cached_by_leg_model_scoring_and_fallback_clamp_d1_d5() -> None:
+    # 1. Verify synthetic by_leg + unified scoring uses abs_leg_diff and legs_played
+    with tempfile.TemporaryDirectory() as tmp:
+        models_file = Path(tmp) / "models.json"
+        models_file.write_text(
+            json.dumps(
+                {
+                    "by_leg": {
+                        "4": {
+                            "state_phase_ppr": {
+                                "features": ["leg_diff", "abs_leg_diff", "legs_played", "live_match_ppr_diff"],
+                                "intercept": 0.1,
+                                "coef": [0.5, 0.2, -0.05, 0.0],
+                                "scaler_mean": [0.0, 0.0, 0.0, 0.0],
+                                "scaler_scale": [1.0, 1.0, 1.0, 1.0],
+                            },
+                            "state_ppr": {
+                                "features": ["leg_diff"],
+                                "intercept": 0.0,
+                                "coef": [0.4],
+                                "scaler_mean": [0.0],
+                                "scaler_scale": [1.0],
+                            },
+                        }
+                    },
+                    "unified": {
+                        "state_phase_ppr": {
+                            "features": ["leg_diff"],
+                            "intercept": 0.0,
+                            "coef": [0.3],
+                            "scaler_mean": [0.0],
+                            "scaler_scale": [1.0],
+                        },
+                        "state_ppr": {
+                            "features": ["leg_diff"],
+                            "intercept": 0.0,
+                            "coef": [0.3],
+                            "scaler_mean": [0.0],
+                            "scaler_scale": [1.0],
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        ev = LiveEvaluator(priors_path=Path("nonexistent_priors.json"), models_path=models_file)
+        phase_diffs = {"tomegeles": 0.0, "setup": 0.0, "kiszallo": 0.0, "befejezes": 0.0}
+        p_phase, p_ppr = ev._predict_probs(leg_diff=2, set_diff=1, total_legs=4, ppr_diff=0.0, phase_diffs=phase_diffs)
+        expected_logit = 0.1 + 0.5 * 2 + 0.2 * 2 - 0.05 * 4  # 1.3
+        expected_p = 1.0 / (1.0 + math.exp(-expected_logit))
+        assert abs(p_phase - expected_p) < 1e-9
+        assert abs(p_ppr - (1.0 / (1.0 + math.exp(-0.8)))) < 1e-9
+
+        # Unified fallback when bucket "7" is absent
+        p_uni_phase, _ = ev._predict_probs(leg_diff=1, set_diff=0, total_legs=7, ppr_diff=0.0, phase_diffs=phase_diffs)
+        assert abs(p_uni_phase - (1.0 / (1.0 + math.exp(-0.3)))) < 1e-9
+
+    # 2. Verify fallback logit clamping at [-3.5, 3.5]
+    ev_fallback = LiveEvaluator(priors_path=Path("nonexistent_priors.json"), models_path=Path("nonexistent_models.json"))
+    p_hi, _ = ev_fallback._predict_probs(
+        leg_diff=10, set_diff=4, total_legs=14, ppr_diff=30.0,
+        phase_diffs={"tomegeles": 20.0, "setup": 20.0, "kiszallo": 20.0, "befejezes": 20.0},
+    )
+    assert abs(p_hi - (1.0 / (1.0 + math.exp(-3.5)))) < 1e-9
+
+    # 3. Verify real Cullen-Morris snapshot uses cached models + real priors
+    snap_dir = Path("data/live/snapshots/2026-12-11_cullen-morris")
+    ev_json = json.loads((snap_dir / "sofascore_event_17642407.json").read_text(encoding="utf-8"))
+    pbp_json = json.loads((snap_dir / "sofascore_point_by_point_17642407.json").read_text(encoding="utf-8"))
+    state = parse_event_state(ev_json, pbp_json)
+    res = LiveEvaluator().evaluate_event(
+        state,
+        tippmix_matches=[TippmixMatchOdds("Joe Cullen", "Tommy Morris", home_odds=1.20, away_odds=4.30, is_live=True)],
+    )
+    assert res.home_prior_known and res.away_prior_known
+    assert res.home_legs == 6 and res.away_legs == 3
+    assert 0.80 < res.p_phase_home < 0.99
+
+
+def test_record_paper_bets_cold_start_guard() -> None:
+    ev_json_pre = {
+        "id": 555001,
+        "homeTeam": {"name": "Luke Littler"},
+        "awayTeam": {"name": "Unknown Qualifier"},
+        "tournament": {"name": "PDC World Championship"},
+        "status": {"type": "notstarted"},
+        "homeScore": {"current": 0},
+        "awayScore": {"current": 0},
+    }
+    state_pre = parse_event_state(ev_json_pre, {})
+    evaluator = LiveEvaluator()
+    m_unknown_pre = evaluator.evaluate_event(
+        state_pre,
+        tippmix_matches=[TippmixMatchOdds("Luke Littler", "Unknown Qualifier", home_odds=1.05, away_odds=14.50)],
+    )
+    assert m_unknown_pre.home_prior_known and not m_unknown_pre.away_prior_known
+
+    # Even if forced with a big edge, pre-match with unknown prior must be skipped
+    m_unknown_pre.best_side = "AWAY"
+    m_unknown_pre.best_edge = 0.25
+
+    with tempfile.TemporaryDirectory() as tmp:
+        bets_csv = Path(tmp) / "paper_bets.csv"
+        assert record_paper_bets([m_unknown_pre], min_edge=0.05, path=bets_csv) == 0
+
+        # Live match with unknown prior is still allowed
+        m_unknown_pre.is_live = True
+        assert record_paper_bets([m_unknown_pre], min_edge=0.05, path=bets_csv) == 1
