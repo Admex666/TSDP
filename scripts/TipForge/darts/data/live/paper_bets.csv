@@ -1,24 +1,24 @@
 created_at,event_id,home_player,away_player,tournament,pick_side,pick_player,entry_odds,model_prob,edge,is_live_at_entry,status,winner_side,pnl,settled_at
 2026-12-14T19:48:17.615206+00:00,17642433,Kim Huybrechts,Haruki Muramatsu,PDC World Championship 26/27,away,Haruki Muramatsu,1.19,0.9582,0.1179,True,won,away,0.19,2026-12-15T19:36:52.812188+00:00
 2026-12-14T19:48:17.615206+00:00,-3,Ross Smith,Rusty-Jake Rodriguez,TippmixPro (Előzetes),away,Rusty-Jake Rodriguez,9.25,0.6296,0.5215,False,lost,home,-1.0,2026-12-15T19:38:09.098064+00:00
-2026-12-14T19:48:17.615206+00:00,-15,Kevin Doets,Dawid Herberg,TippmixPro (Előzetes),away,Dawid Herberg,14.5,0.5,0.431,False,pending,,0.0,
+2026-12-14T19:48:17.615206+00:00,-15,Kevin Doets,Dawid Herberg,TippmixPro (Előzetes),away,Dawid Herberg,14.5,0.5,0.431,False,lost,home,-1.0,2026-12-16T19:31:52.217354+00:00
 2026-12-14T19:48:17.615206+00:00,-23,Dirk van Duijvenbode,Rudie van Staden,TippmixPro (Előzetes),away,Rudie van Staden,13.0,0.5,0.4231,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-35,Michael van Gerwen,Jose Marques,TippmixPro (Előzetes),away,Jose Marques,12.5,0.5,0.42,False,pending,,0.0,
-2026-12-14T19:48:17.615206+00:00,-19,Luke Humphries,Owen Bates,TippmixPro (Előzetes),away,Owen Bates,11.0,0.5,0.4091,False,pending,,0.0,
+2026-12-14T19:48:17.615206+00:00,-19,Luke Humphries,Owen Bates,TippmixPro (Előzetes),away,Owen Bates,11.0,0.5,0.4091,False,lost,home,-1.0,2026-12-16T21:35:43.605959+00:00
 2026-12-14T19:48:17.615206+00:00,-26,Jermaine Wattimena,Jesus Salate,TippmixPro (Előzetes),away,Jesus Salate,9.25,0.5,0.3919,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-36,William O'Connor,Lihao Wen,TippmixPro (Előzetes),away,Lihao Wen,9.25,0.5,0.3919,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-40,Danny Noppert,Brayden Hall,TippmixPro (Előzetes),away,Brayden Hall,9.25,0.5,0.3919,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-38,Dave Chisnall,Lisa Ashton,TippmixPro (Előzetes),away,Lisa Ashton,9.0,0.5,0.3889,False,pending,,0.0,
-2026-12-14T19:48:17.615206+00:00,-17,Karel Sedlacek,David Munyua,TippmixPro (Előzetes),away,David Munyua,8.0,0.5,0.375,False,pending,,0.0,
+2026-12-14T19:48:17.615206+00:00,-17,Karel Sedlacek,David Munyua,TippmixPro (Előzetes),away,David Munyua,8.0,0.5,0.375,False,lost,home,-1.0,2026-12-16T19:59:34.483549+00:00
 2026-12-14T19:48:17.615206+00:00,-27,Gerwyn Price,Smith Raymond,TippmixPro (Előzetes),away,Smith Raymond,6.25,0.5,0.34,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-6,Daryl Gurney,Borbély András,TippmixPro (Előzetes),away,Borbély András,6.0,0.5,0.3333,False,lost,home,-1.0,2026-12-15T19:38:09.098064+00:00
-2026-12-14T19:48:17.615206+00:00,-18,Raymond van Barneveld,Gemma Hayter,TippmixPro (Előzetes),away,Gemma Hayter,6.0,0.5,0.3333,False,pending,,0.0,
+2026-12-14T19:48:17.615206+00:00,-18,Raymond van Barneveld,Gemma Hayter,TippmixPro (Előzetes),away,Gemma Hayter,6.0,0.5,0.3333,False,lost,home,-1.0,2026-12-16T21:02:02.700110+00:00
 2026-12-14T19:48:17.615206+00:00,-45,Niels Zonneveld,Paolo Nebrida,TippmixPro (Előzetes),away,Paolo Nebrida,6.0,0.5,0.3333,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-30,Ryan Joyce,Leon Weber,TippmixPro (Előzetes),away,Leon Weber,5.25,0.5,0.3095,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-41,Mike de Decker,Nitin Kumar,TippmixPro (Előzetes),away,Nitin Kumar,5.25,0.5,0.3095,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-44,Luke Woodhouse,Ben Robb,TippmixPro (Előzetes),away,Ben Robb,5.25,0.5,0.3095,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-49,Wessel Nijman,Max Hopp,TippmixPro (Előzetes),away,Max Hopp,5.25,0.5,0.3095,False,pending,,0.0,
-2026-12-14T19:48:17.615206+00:00,-12,Damon Heta,Anton Ostlund,TippmixPro (Előzetes),away,Anton Ostlund,5.0,0.5,0.3,False,pending,,0.0,
+2026-12-14T19:48:17.615206+00:00,-12,Damon Heta,Anton Ostlund,TippmixPro (Előzetes),away,Anton Ostlund,5.0,0.5,0.3,False,lost,home,-1.0,2026-12-16T19:31:52.217354+00:00
 2026-12-14T19:48:17.615206+00:00,-39,Krzysztof Ratajski,Jim Long,TippmixPro (Előzetes),away,Jim Long,4.95,0.5,0.298,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-43,Nathan Aspinall,Jimmy van Schie,TippmixPro (Előzetes),away,Jimmy van Schie,4.95,0.5,0.298,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-24,Stephen Bunting,Motomu Sakai,TippmixPro (Előzetes),away,Motomu Sakai,4.8,0.5,0.2917,False,pending,,0.0,
@@ -26,11 +26,11 @@ created_at,event_id,home_player,away_player,tournament,pick_side,pick_player,ent
 2026-12-14T19:48:17.615206+00:00,-13,Sebastian Bialecki,Christian Perez,TippmixPro (Előzetes),away,Christian Perez,4.4,0.5,0.2727,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-34,Keane Barry,Fallon Sherrock,TippmixPro (Előzetes),away,Fallon Sherrock,4.4,0.5,0.2727,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-32,Martin Schindler,Mario Vandenbogaerde,TippmixPro (Előzetes),away,Mario Vandenbogaerde,4.3,0.5,0.2674,False,pending,,0.0,
-2026-12-14T19:48:17.615206+00:00,-16,Josh Rock,Adam Gawlas,TippmixPro (Előzetes),away,Adam Gawlas,4.25,0.5,0.2647,False,pending,,0.0,
-2026-12-14T19:48:17.615206+00:00,-11,Jonny Clayton,Joe Hunt,TippmixPro (Előzetes),away,Joe Hunt,4.0,0.5,0.25,False,pending,,0.0,
+2026-12-14T19:48:17.615206+00:00,-16,Josh Rock,Adam Gawlas,TippmixPro (Előzetes),away,Adam Gawlas,4.25,0.5,0.2647,False,won,away,3.25,2026-12-16T19:31:52.217354+00:00
+2026-12-14T19:48:17.615206+00:00,-11,Jonny Clayton,Joe Hunt,TippmixPro (Előzetes),away,Joe Hunt,4.0,0.5,0.25,False,won,away,3.0,2026-12-16T19:31:52.217354+00:00
 2026-12-14T19:48:17.615206+00:00,-5,Justin Hood,Daniel Larsson,TippmixPro (Előzetes),away,Daniel Larsson,3.95,0.5,0.2468,False,lost,home,-1.0,2026-12-15T19:38:09.098064+00:00
 2026-12-14T19:48:17.615206+00:00,-2,Rob Cross,Derek Coulson,TippmixPro (Előzetes),away,Derek Coulson,3.25,0.5,0.1923,False,lost,home,-1.0,2026-12-15T19:38:09.098064+00:00
-2026-12-14T19:48:17.615206+00:00,-14,Robert Owen,David Cameron,TippmixPro (Előzetes),away,David Cameron,3.1,0.5,0.1774,False,pending,,0.0,
+2026-12-14T19:48:17.615206+00:00,-14,Robert Owen,David Cameron,TippmixPro (Előzetes),away,David Cameron,3.1,0.5,0.1774,False,lost,home,-1.0,2026-12-16T19:31:52.217354+00:00
 2026-12-14T19:48:17.615206+00:00,-31,Peter Wright,Coates Henry,TippmixPro (Előzetes),home,Peter Wright,3.1,0.5,0.1774,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-7,Alan Soutar,Alexander Merkx,TippmixPro (Előzetes),away,Alexander Merkx,2.8,0.5,0.1429,False,lost,home,-1.0,2026-12-15T19:38:09.098064+00:00
 2026-12-14T19:48:17.615206+00:00,-37,Richard Veenstra,Man Lok Leung,TippmixPro (Előzetes),away,Man Lok Leung,2.7,0.5,0.1296,False,pending,,0.0,
@@ -39,3 +39,15 @@ created_at,event_id,home_player,away_player,tournament,pick_side,pick_player,ent
 2026-12-14T19:48:17.615206+00:00,-33,Michael Mansell,Cameron Crabtree,TippmixPro (Előzetes),away,Cameron Crabtree,2.44,0.5019,0.0921,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-47,Jack Drayton,Jeffrey de Graaf,TippmixPro (Előzetes),home,Jack Drayton,2.45,0.5,0.0918,False,pending,,0.0,
 2026-12-14T19:48:17.615206+00:00,-29,Brendan Dolan,Ryuta Arihara,TippmixPro (Előzetes),away,Ryuta Arihara,2.38,0.5,0.0798,False,pending,,0.0,
+2026-12-16T19:31:51.532528+00:00,-33,Joe Hunt,Archie Self,TippmixPro (Előzetes),home,Joe Hunt,2.41,0.7824,0.3675,False,pending,,0.0,
+2026-12-16T19:31:51.532528+00:00,-29,Ross Smith,Robert Owen,TippmixPro (Előzetes),away,Robert Owen,5.25,0.4162,0.2257,False,pending,,0.0,
+2026-12-16T19:31:51.532528+00:00,-30,Kevin Doets,Connor Scutt,TippmixPro (Előzetes),away,Connor Scutt,4.2,0.3567,0.1187,False,pending,,0.0,
+2026-12-16T19:31:51.532528+00:00,-12,Ricky Evans,Darryl Pilgrim,TippmixPro (Előzetes),home,Ricky Evans,1.76,0.6709,0.1027,False,pending,,0.0,
+2026-12-16T19:31:51.532528+00:00,-4,Niko Springer,Tom Bissell,TippmixPro (Előzetes),home,Niko Springer,1.72,0.6704,0.089,False,pending,,0.0,
+2026-12-16T19:31:51.532528+00:00,-26,Ricardo Pietreczko,Daniel Klose,TippmixPro (Előzetes),home,Ricardo Pietreczko,1.89,0.6157,0.0866,False,pending,,0.0,
+2026-12-16T19:31:51.532528+00:00,-28,Luke Woodhouse,Ben Robb,TippmixPro (Előzetes),home,Luke Woodhouse,1.17,0.9312,0.0765,False,pending,,0.0,
+2026-12-16T19:31:51.532528+00:00,-37,Adam Gawlas,Charlie Manby,TippmixPro (Előzetes),home,Adam Gawlas,2.8,0.4218,0.0647,False,pending,,0.0,
+2026-12-16T19:31:51.532528+00:00,-6,Ritchie Edhouse,Darius Labanauskas,TippmixPro (Előzetes),home,Ritchie Edhouse,2.02,0.5593,0.0642,False,pending,,0.0,
+2026-12-16T19:36:52.923102+00:00,17642431,Karel Sedláček,David Munyua,PDC World Championship 26/27,home,Karel Sedláček,13.0,0.9945,0.9176,True,won,home,12.0,2026-12-16T19:59:34.483549+00:00
+2026-12-16T20:25:45.567931+00:00,17642420,Raymond van Barneveld,Gemma Hayter,PDC World Championship 26/27,home,Raymond van Barneveld,1.07,0.9926,0.058,True,won,home,0.07,2026-12-16T21:02:02.700110+00:00
+2026-12-16T21:12:39.169858+00:00,17642385,Luke Humphries,Owen Bates,PDC World Championship 26/27,home,Luke Humphries,13.5,0.9334,0.8593,True,won,home,12.5,2026-12-16T21:35:43.605959+00:00
