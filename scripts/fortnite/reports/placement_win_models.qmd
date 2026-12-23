@@ -1,0 +1,774 @@
+---
+title: "Mi dönti el a helyezést és a győzelmet Zero Build Fortnite-ban?"
+subtitle: "Ökonometriai és gépi tanulási (ML) modellezés 94 Battle Royale meccs és 2 298 meccsközi állapot-pillanat alapján"
+author: "Fortnite AI Ops — Data Analyst"
+date: "2026-12-23"
+lang: hu
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-title: "Tartalomjegyzék"
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    code-summary: "Kód mutatása"
+    df-print: paged
+    fig-responsive: true
+    include-in-header:
+      text: |
+        <style>
+          img.figure-img, .cell-output-display img, .quarto-figure img {
+            max-width: 100% !important;
+            height: auto !important;
+          }
+          .quarto-figure, .cell-output-display {
+            max-width: 100%;
+          }
+          code, li, p {
+            overflow-wrap: anywhere;
+          }
+          :not(pre) > code {
+            white-space: normal !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
+          }
+          pre, div.sourceCode {
+            max-width: 100%;
+            overflow-x: auto;
+          }
+          .table, table {
+            display: block;
+            max-width: 100%;
+            overflow-x: auto;
+          }
+          mjx-container, .math.inline {
+            max-width: 100% !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            display: inline-block !important;
+            vertical-align: middle;
+          }
+          mjx-container[display="true"], .math.display {
+            display: block !important;
+            max-width: 100% !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+          }
+        </style>
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| include: false
+
+import json
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mtick
+import numpy as np
+import pandas as pd
+import seaborn as sns
+from IPython.display import Markdown, display
+
+PROJECT_ROOT = Path("..").resolve()
+if not (PROJECT_ROOT / "data" / "models" / "modeling_summary.json").exists():
+    PROJECT_ROOT = Path(".").resolve()
+
+MODELS_DIR = PROJECT_ROOT / "data" / "models"
+SUMMARY_PATH = MODELS_DIR / "modeling_summary.json"
+MATCH_PATH = MODELS_DIR / "match_features.parquet"
+PANEL_PATH = MODELS_DIR / "panel_checkpoints.parquet"
+
+with open(SUMMARY_PATH, encoding="utf-8") as fh:
+    summary = json.load(fh)
+
+match_df = pd.read_parquet(MATCH_PATH)
+panel_df = pd.read_parquet(PANEL_PATH)
+
+sns.set_theme(style="whitegrid", context="notebook")
+plt.rcParams.update({
+    "figure.dpi": 160,
+    "savefig.dpi": 180,
+    "font.sans-serif": ["DejaVu Sans", "Segoe UI", "Arial"],
+    "axes.edgecolor": "#CBD5E1",
+    "axes.linewidth": 0.8,
+    "axes.titlesize": 12.0,
+    "axes.titleweight": "bold",
+    "axes.labelsize": 10.0,
+})
+
+
+def show_md_table(df: pd.DataFrame) -> None:
+    display(Markdown(df.to_markdown(index=False)))
+
+
+def fmt_int(val: int | float) -> str:
+    return f"{int(val):,}".replace(",", " ")
+
+
+def fmt_dec(val: float | None, digits: int = 2) -> str:
+    if val is None or (isinstance(val, float) and np.isnan(val)):
+        return "—"
+    return f"{float(val):,.{digits}f}".replace(",", " ").replace(".", ",")
+
+
+def fmt_p(p: float | None) -> str:
+    if p is None or (isinstance(p, float) and np.isnan(p)):
+        return "—"
+    if p < 0.001:
+        return "<0,001"
+    return fmt_dec(p, 3)
+
+
+def sig_stars(p: float | None) -> str:
+    if p is None or (isinstance(p, float) and np.isnan(p)):
+        return ""
+    if p < 0.01:
+        return "***"
+    if p < 0.05:
+        return "**"
+    if p < 0.10:
+        return "*"
+    return ""
+
+
+FEAT_HU = {
+    "const": "Konstans (metszéspont)",
+    "t_min": "Eltelt meccsidő (perc)",
+    "storm_phase_idx": "Aktuális viharfázis (0–8)",
+    "is_reload": "Reload mód (1 = igen)",
+    "log_n_teams": "Log(csapatok száma a lobbyban)",
+    "bot_share_lobby": "AI botok aránya a lobbyban",
+    "zone_dist_ratio": "Zónaközpont-távolság arány (d/R)",
+    "dist_to_zone_edge_m": "Távolság a biztonságos zóna szélétől (m)",
+    "is_outside_next_zone": "Következő fehér zónán kívül van (0/1)",
+    "closing_toward_zone_30s": "Közeledés a zónához az elmúlt 30s-ben",
+    "in_storm_share_to_t": "Viharban töltött időarány t-ig",
+    "team_spread_m": "Csapattárs-távolság (m)",
+    "teammates_active_share": "Élő csapattársak aránya",
+    "speed_30s_ms": "Átlagsebesség az elmúlt 30s-ben (m/s)",
+    "crouch_target_share_30s": "Guggolás / célzás aránya (30s)",
+    "sprint_share_30s": "Sprint aránya (30s)",
+    "total_hp_t": "Aktuális HP + Shield t-kor",
+    "human_dmg_dealt_rate_to_t": "Humán elleni sebzés/perc (t-ig)",
+    "dmg_taken_rate_to_t": "Kapott sebzés/perc (t-ig)",
+    "net_dmg_rate_to_t": "Nettó sebzésegyenleg/perc (t-ig)",
+    "first_hit_share_to_t": "Első találat arány humán harcokban (t-ig)",
+    "fight_win_rate_to_t": "Megnyert humán harcok aránya (t-ig)",
+    "bot_dmg_share_to_t": "Bot-sebzés aránya az összsebzésből (t-ig)",
+    # Design B
+    "early_zone_dist_ratio": "Korai zónatávolság-arány (d/R)",
+    "early_team_spread_m": "Korai csapattárs-távolság (m)",
+    "early_human_dmg_rate": "Korai humán sebzés/perc",
+    "team_spread_median_m": "Medián csapattárs-távolság (m)",
+    "zone_center_share": "Zónaközépben töltött idő (d/R < 0,5)",
+    "zone_edge_share": "Zónaszélen töltött idő (0,6 <= d/R <= 1,0)",
+    "in_storm_share": "Teljes meccsbeli viharidő-arány",
+    "team_first_hit_share": "Csapat első-találat arány (humán harcok)",
+    "human_dmg_rate": "Humán elleni sebzés/perc (teljes meccs)",
+    "dmg_taken_rate": "Kapott sebzés/perc (teljes meccs)",
+    "crit_hit_share": "Kritikus / fejlövés arány (humán harcok)",
+    "bot_dmg_share": "Bot-sebzés arány az összsebzésből",
+    "crouch_target_share": "Guggolás / célzás arány (teljes meccs)",
+}
+
+coh = summary["cohort_summary"]
+da_e = summary["design_a_econometrics"]
+da_ml = summary["design_a_ml"]
+db_full = summary["design_b"]["full_cohort"]
+db_nr = summary["design_b"]["non_reload_robustness"]
+strat = summary["strategy_and_counterfactuals"]
+
+gkf_m = da_ml["group_kfold_5_match_aggregated"]
+sgkf_m = da_ml["stratified_group_kfold_5"]["match_aggregated"]
+oot_m = da_ml["temporal_oot"]["match_aggregated"]
+```
+
+## Bevezetés, kutatási kérdés és az endogenitás-csapda {#sec-intro}
+
+Ha valaki szeretné statisztikailag megérteni, mitől lesz valaki rendszeresen Top 5-ös vagy **#1 Victory Royale** győztes Zero Build Fortnite-ban, az első ösztönös ötlet általában félremegy: *"Nézzük meg, hány killel, mennyi megtett méterrel vagy hány leadott lövéssel nyernek a győztesek!"*
+
+**Ez a megközelítés azonban tudományosan hibás (endogén).** Egy Battle Royale meccsben minél tovább maradsz életben, annál több időd van mozogni, lőni, sebezni és viharzónákat túlélni. Ha tehát a meccs végi összesített számokat (például `total_distance_m`, `total_shots_fired`, `length_sec`) tesszük be egy modellbe, a modell nem azt tanulja meg, *mitől* maradtál életben, hanem visszafelé következtet abból, *hogy* sokáig életben maradtál.
+
+Ebben a munkában ezért két szigorúan **szivárgásmentes (anti-leakage)** és **tartam-független** kutatási dizájnt építettünk fel a `{python} fmt_int(coh["n_matches"])` teljes értékű Zero Build Battle Royale meccsre (`{python} fmt_int(coh["n_non_reload"])` normál/Ranked/OG + `{python} fmt_int(coh["n_reload"])` Reload meccs):
+
+1. **Helyezés-minimalizálás (`placement_pct` $\in [0, 1]$):** A különböző méretű lobbyk (Duo/Trio 40–51 csapat vs. Reload 8–17 csapat) közötti korrekt összehasonlítás érdekében a nyers helyezést (`owner_placement`) egységesítettük:
+   $$\text{placement\_pct}_i = \frac{\text{owner\_placement}_i - 1}{\max(n_{\text{teams}, i} - 1,\; 1)} \in [0, 1]$$
+   Itt **`0,0` a győzelem (`#1`)**, `1,0` pedig a legutolsó hely. Egy standard 50 csapatos lobbyban **`-0,020` (`-2,0` százalékpont) pontosan `0,98` (kb. 1) helyezésnyi javulást jelent**.
+2. **Győzelem-maximalizálás (`is_win` $\in \{0, 1\}$):** Bináris mutató arra, hogy a csapat behúzta-e a **#1 Victory Royale**-t (`{python} fmt_int(coh["n_wins"])` / `{python} fmt_int(coh["n_matches"])` meccs = `{python} fmt_dec(coh["win_rate"] * 100, 1)`%).
+
+::: {.callout-tip title="Mit jelent ez egyszerűen, a meccsen?"}
+Képzeld el, hogy azt akarod kideríteni, mitől nyer egy focicsapat. Ha azt nézed, ki birtokolta a legtöbbet a labdát az utolsó 10 percben, amikor már 3–0-ra vezetett, az csalás — a vezetés *következménye*, nem az oka. Ugyanígy Fortnite-ban: **a sok megtett méter vagy az összlövés csak a hosszú élet következménye**. Ezért mi kizárólag **percenkénti sebességeket, arányokat és korai meccsmutatókat** vizsgálunk, illetve **30 másodpercenkénti élő állapotokat**, amelyek csak az adott pillanat *előtti* eseményeket látják!
+:::
+
+---
+
+## Adatkör, kohorsz és változó-konstrukció (`Design A` vs. `Design B`) {#sec-data}
+
+Az elemzés forrása a `data/fortnite.duckdb` relációs adatbázis, amely a 100 nyers `.replay` fájlból kinyert, ellenőrzött 98 sikeres felvételből tartalmazza a **94 nem-csonka (`length_sec >= 120`) Zero Build BR** meccset (kizárva a 2 üres Creative/UEFN és 2 két percnél rövidebb csonka meccset).
+
+```{python}
+#| label: tbl-cohort
+coh_tbl = pd.DataFrame([
+    {"Mutató": "Teljes Zero Build BR kohorsz", "Érték": f"{fmt_int(coh['n_matches'])} meccs"},
+    {"Mutató": "Nem-Reload (Standard Duo/Trio, Ranked, OG, SourSpawn)", "Érték": f"{fmt_int(coh['n_non_reload'])} meccs"},
+    {"Mutató": "Reload (ForbiddenFruit Duo/Squad)", "Érték": f"{fmt_int(coh['n_reload'])} meccs"},
+    {"Mutató": "Győzelmek (#1 Victory Royale)", "Érték": f"{fmt_int(coh['n_wins'])} / {fmt_int(coh['n_matches'])} ({fmt_dec(coh['win_rate']*100, 1)}%)"},
+    {"Mutató": "Csapatméretek (Duo / Trio / Squad)", "Érték": f"{coh['squad_size_counts'].get('2', 0)} / {coh['squad_size_counts'].get('3', 0)} / {coh['squad_size_counts'].get('4', 0)} meccs"},
+    {"Mutató": "Időbeli bontás (Release-39.x / Release-40.x–41.x)", "Érték": f"{coh['era_counts'].get('Release-39.x', 0)} / {coh['era_counts'].get('Release-40.x/41.x', 0)} meccs"},
+    {"Mutató": "Design A dinamikus állapot-pillanatok (30s-os lépés)", "Érték": f"{fmt_int(coh['n_panel_checkpoints'])} megfigyelés (átl. {fmt_dec(coh['mean_checkpoints_per_match'], 1)} / meccs)"},
+])
+show_md_table(coh_tbl)
+```
+
+### A két modellezési keretrendszer
+
+1. **Design A — Dinamikus meccsközi állapotpanel `(match_id, t_ckpt)` (`N = 2 298`):**
+   - A Battle Bus-ból való földet érés (`landing_t`: az első olyan pozíció, ahol `is_skydiving == False` és `is_gliding == False` a kezdő ejtőernyőzés után) után 30 másodperccel indul (`t_start = landing_t + 30s`), és 30 másodpercenként lépked egészen a tulajdonos utolsó aktív pozíciója előtti 10. másodpecig (`o_max_t - 10s`), így **kizárja mind a végjáték-végi műtermékeket, mind a halál utáni nézői (spectator) időszakot**.
+   - Minden $t_{\text{ckpt}}$ időpontban kizárólag a $t \le t_{\text{ckpt}}$ időbélyegű pozíciókat, sebzéseket, harcokat, életerő-változásokat és viharfázisokat használjuk.
+2. **Design B — Meccsszintű, tartam-független modell (`N = 94`, valamint `N = 74` Nem-Reload robusztusság):**
+   - Kizárólag **korai játékbeli** (a földet érés utáni első 180s normál BR-ben, illetve 90s Reloadban) mutatókat, **percenkénti rátákat** és **dimenziómentes arányokat** tartalmaz — egyetlen kumulatív összeg sem szerepel benne.
+
+```{python}
+#| label: tbl-feature-dict
+dict_rows = [
+    {"Változó": "zone_dist_ratio (d/R)", "Dizájn": "A (és early B)", "Definíció és egység": "Tulajdonos távolsága az aktív biztonságos zóna középpontjától osztva a zóna aktuális sugarával", "Hétköznapi jelentés": "0 = zóna közepe; 1 = pontosan a viharfal határa; >1 = már a viharban vagy"},
+    {"Változó": "zone_edge_share", "Dizájn": "B", "Definíció és egység": "A meccs azon időaránya, amikor 0,6 <= d/R <= 1,0", "Hétköznapi jelentés": "Mennyit játszol tudatosan a zóna szélén ('pinwheel' rotáció), nem pedig a közepén vagy a viharban"},
+    {"Változó": "zone_center_share", "Dizájn": "B", "Definíció és egység": "A meccs azon időaránya, amikor d/R < 0,5", "Hétköznapi jelentés": "Mennyire ülsz bent korán a kör közepén"},
+    {"Változó": "in_storm_share(_to_t)", "Dizájn": "A & B", "Definíció és egység": "Földet érés utáni időarány a viharban (is_in_storm = True)", "Hétköznapi jelentés": "Hány százalékát töltötted a meccsnek a viharzónán kívül, sebződve"},
+    {"Változó": "team_spread(_median)_m", "Dizájn": "A & B", "Definíció és egység": "Távolság a tulajdonos és a legközelebbi aktív (élő) csapattárs között (méter)", "Hétköznapi jelentés": "Mennyire tartjátok össze a csapatot, vagy szakadtok el egymástól"},
+    {"Változó": "first_hit_share_to_t / team_first_hit_share", "Dizájn": "A & B", "Definíció és egység": "Csapat humán-elleni harcainak aránya, ahol ti adtátok le az első találatot (|first_hit - start_t| <= 0,05s)", "Hétköznapi jelentés": "Milyen gyakran ti nyitjátok a tűzpárbajt az első pontos lövéssel"},
+    {"Változó": "human_dmg_rate(_to_t)", "Dizájn": "A & B", "Definíció és egység": "Csapat által valódi humán ellenfelekre kiosztott sebzés / aktív perc", "Hétköznapi jelentés": "Mennyi valódi (nem-bot) sebzést oszt ki a csapatotok percenként"},
+    {"Változó": "dmg_taken_rate(_to_t)", "Dizájn": "A & B", "Definíció és egység": "Csapat által elszenvedett sebzés / aktív perc", "Hétköznapi jelentés": "Mennyire vagytok sebezhetőek percenként (rossz fedezék / rossz helyzetek)"},
+    {"Változó": "crit_hit_share", "Dizájn": "B", "Definíció és egység": "Fejlövések / kritikus találatok aránya humán ellenfeleken", "Hétköznapi jelentés": "Célzási minőség (headshot-arány valódi játékosok ellen)"},
+    {"Változó": "bot_dmg_share(_to_t)", "Dizájn": "A & B", "Definíció és egység": "AI botokra kiosztott sebzés aránya a csapat összes sebzéséből", "Hétköznapi jelentés": "Hány százalékban 'pazaroljátok' vagy gyűjtitek a sebzést botokon humánok helyett"},
+    {"Változó": "total_hp_t", "Dizájn": "A", "Definíció és egység": "Utolsó rögzített Health + Shield érték t-ig (0–200)", "Hétköznapi jelentés": "Mennyi pajzzsal és életerővel mész bele az adott pillanatba"},
+    {"Változó": "bot_share_lobby / is_reload / log_n_teams", "Dizájn": "A & B", "Definíció és egység": "Lobby bot-arány, Reload mód jelző, ill. log(csapatszám)", "Hétköznapi jelentés": "Kontrollváltozók: milyen nehéz volt a lobby és hány ellenfél csapat volt"},
+]
+show_md_table(pd.DataFrame(dict_rows))
+```
+
+::: {.callout-note title="Adatminőségi felfedezés a feature-építés során"}
+A nyers `damage_events` tábla auditja során kiderült, hogy a `amount_without_overkill` oszlop a csapatunk által kiosztott sebzéseknél 99%-ban hiányzik (`NULL`), mert a parser csak a saját csapatunk sérüléseinél ismeri az áldozat pontos maradék életerejét. Ezzel szemben a `damage_events.amount` **100%-ban (`17 326 / 17 326` esemény)** ki van töltve — ezért mind a kiosztott, mind a kapott sebzésnél szimmetrikusan a `amount` oszlopot használtuk. Hasonlóan megtisztítottuk a `storm_phases` tábla alkalmankénti `0` sugarú hibás sorait a szomszédos fázisok sugarának láncolásával.
+:::
+
+---
+
+## Ökonometriai modellek, validáció és diagnosztika {#sec-econometrics}
+
+### Design B (`N = 94` & `N = 74` Nem-Reload): Meccsszintű tartam-független modellek
+
+A meccsszintű várható helyezési percentilist **HC3 heteroszkedaszticitás-konzisztens** OLS-sel, a győzelmi valószínűséget pedig sztenderd **Logit** és keresztvalidált **L2-regularizált Logit** modellekkel becsültük:
+
+$$\text{placement\_pct}_i = \beta_0 + \mathbf{x}_i^{\top}\boldsymbol{\beta} + \varepsilon_i, \qquad \widehat{\text{Var}}_{\text{HC3}}(\hat{\boldsymbol{\beta}}) = (\mathbf{X}^{\top}\mathbf{X})^{-1}\left(\sum_{i=1}^N \frac{\hat{\varepsilon}_i^2}{(1 - h_{ii})^2}\mathbf{x}_i\mathbf{x}_i^{\top}\right)(\mathbf{X}^{\top}\mathbf{X})^{-1}$$
+
+$$\Pr(\text{is\_win}_i = 1 \mid \mathbf{x}_i) = \Lambda(\gamma_0 + \mathbf{x}_i^{\top}\boldsymbol{\gamma}) = \frac{1}{1 + \exp[-(\gamma_0 + \mathbf{x}_i^{\top}\boldsymbol{\gamma})]}$$
+
+```{python}
+#| label: tbl-design-b-coefs
+ols_b = {r["term"]: r for r in db_full["ols_hc3"]["coefficients"]}
+std_b = {r["feature"]: r["std_beta"] for r in db_full["ols_hc3"]["standardized_betas"]}
+logit_b = {r["term"]: r for r in db_full["standard_logit"]["coefficients"]}
+ame_b = {r["feature"]: r for r in db_full["standard_logit"]["ame"]}
+l2_b = {r["feature"]: r for r in db_full["penalized_logit_5fold_cv"]["standardized_coefficients"]}
+ols_nr = {r["term"]: r for r in db_nr["ols_hc3"]["coefficients"]}
+
+rows_b = []
+for feat in db_full["features"]:
+    o = ols_b[feat]
+    l = logit_b[feat]
+    a = ame_b[feat]
+    l2 = l2_b[feat]
+    nr = ols_nr.get(feat)
+    rows_b.append({
+        "Változó": FEAT_HU.get(feat, feat),
+        "OLS β (HC3 SE)": f"{fmt_dec(o['coef'], 4)}{sig_stars(o['p_value'])} ({fmt_dec(o['se'], 4)})",
+        "OLS β_std": fmt_dec(std_b[feat], 3),
+        "OLS p": fmt_p(o["p_value"]),
+        "Logit OR": fmt_dec(l["odds_ratio"], 2),
+        "Logit AME (dy/dx)": f"{fmt_dec(a['ame'], 3)}{sig_stars(a['p_value'])}",
+        "L2 Logit β_std": fmt_dec(l2["std_log_odds_coef"], 3),
+        "Nem-Reload OLS β_std": fmt_dec(
+            next((x["std_beta"] for x in db_nr["ols_hc3"]["standardized_betas"] if x["feature"] == feat), None), 3
+        ) if nr else "—",
+    })
+show_md_table(pd.DataFrame(rows_b))
+```
+
+```{python}
+#| label: tbl-design-b-diag
+diag_f = db_full["ols_hc3"]["diagnostics"]
+diag_nr = db_nr["ols_hc3"]["diagnostics"]
+cv_f = db_full["penalized_logit_5fold_cv"]["cv_metrics_l2"]
+cv_nr = db_nr["penalized_logit_5fold_cv"]["cv_metrics_l2"]
+cal_f = db_full["penalized_logit_5fold_cv"]["calibration_l2_oof"]
+cal_nr = db_nr["penalized_logit_5fold_cv"]["calibration_l2_oof"]
+
+diag_rows = [
+    {"Diagnosztika / Mutató": "Minta elemszáma (N meccs / győzelmek)", "Teljes kohorsz (N=94)": f"{db_full['n_matches']} / {db_full['n_wins']}", "Nem-Reload robusztusság (N=74)": f"{db_nr['n_matches']} / {db_nr['n_wins']}"},
+    {"Diagnosztika / Mutató": "OLS R² / Korrigált R²", "Teljes kohorsz (N=94)": f"{fmt_dec(db_full['ols_hc3']['r2'], 3)} / {fmt_dec(db_full['ols_hc3']['adj_r2'], 3)}", "Nem-Reload robusztusság (N=74)": f"{fmt_dec(db_nr['ols_hc3']['r2'], 3)} / {fmt_dec(db_nr['ols_hc3']['adj_r2'], 3)}"},
+    {"Diagnosztika / Mutató": "OLS RMSE / Össz-F teszt p-érték", "Teljes kohorsz (N=94)": f"{fmt_dec(db_full['ols_hc3']['rmse'], 3)} / {fmt_p(db_full['ols_hc3']['f_pvalue'])}", "Nem-Reload robusztusság (N=74)": f"{fmt_dec(db_nr['ols_hc3']['rmse'], 3)} / {fmt_p(db_nr['ols_hc3']['f_pvalue'])}"},
+    {"Diagnosztika / Mutató": "Max VIF (multikollinearitás)", "Teljes kohorsz (N=94)": fmt_dec(max(v["vif"] for v in diag_f["vif"]), 2), "Nem-Reload robusztusság (N=74)": fmt_dec(max(v["vif"] for v in diag_nr["vif"]), 2)},
+    {"Diagnosztika / Mutató": "Breusch–Pagan heteroszkedaszticitás p", "Teljes kohorsz (N=94)": fmt_p(diag_f["breusch_pagan_lm_p"]), "Nem-Reload robusztusság (N=74)": fmt_p(diag_nr["breusch_pagan_lm_p"])},
+    {"Diagnosztika / Mutató": "Ramsey RESET nemlinearitási teszt p", "Teljes kohorsz (N=94)": fmt_p(diag_f["ramsey_reset_p"]), "Nem-Reload robusztusság (N=74)": fmt_p(diag_nr["ramsey_reset_p"])},
+    {"Diagnosztika / Mutató": "Sztenderd Logit McFadden Pseudo-R² (in-sample AUC)", "Teljes kohorsz (N=94)": f"{fmt_dec(db_full['standard_logit']['mcfadden_pseudo_r2'], 3)} ({fmt_dec(db_full['standard_logit']['in_sample_auc'], 3)})", "Nem-Reload robusztusság (N=74)": f"{fmt_dec(db_nr['standard_logit']['mcfadden_pseudo_r2'], 3)} ({fmt_dec(db_nr['standard_logit']['in_sample_auc'], 3)})"},
+    {"Diagnosztika / Mutató": "L2 Logit 5-Fold Stratified CV ROC-AUC / PR-AUC", "Teljes kohorsz (N=94)": f"{fmt_dec(cv_f['roc_auc'], 3)} / {fmt_dec(cv_f['pr_auc'], 3)}", "Nem-Reload robusztusság (N=74)": f"{fmt_dec(cv_nr['roc_auc'], 3)} / {fmt_dec(cv_nr['pr_auc'], 3)}"},
+    {"Diagnosztika / Mutató": "L2 Logit 5-Fold CV Brier Score / LogLoss", "Teljes kohorsz (N=94)": f"{fmt_dec(cv_f['brier_score'], 3)} / {fmt_dec(cv_f['log_loss'], 3)}", "Nem-Reload robusztusság (N=74)": f"{fmt_dec(cv_nr['brier_score'], 3)} / {fmt_dec(cv_nr['log_loss'], 3)}"},
+    {"Diagnosztika / Mutató": "Hosmer–Lemeshow kalibráció p / ECE", "Teljes kohorsz (N=94)": f"{fmt_p(cal_f['hl_p_value'])} / {fmt_dec(cal_f['ece'], 3)}", "Nem-Reload robusztusság (N=74)": f"{fmt_p(cal_nr['hl_p_value'])} / {fmt_dec(cal_nr['ece'], 3)}"},
+]
+show_md_table(pd.DataFrame(diag_rows))
+```
+
+::: {.callout-tip title="Mit jelent ez egyszerűen, a meccsen?"}
+- **A számok ereje (`R² = 0,464` és `0,609`; `CV AUC = 0,686`):** Még úgy is, hogy *egyáltalán nem néztük meg, hány percig éltél*, pusztán a percenkénti rátákból és pozíció-arányokból a modell **a helyezések szórásának közel felét (normál BR-ben 61%-át!)** megmagyarázza, és **68,6%-os pontossággal** rangsorolja a győztes és nem-győztes meccseket vakon (keresztvalidálva).
+- **Mit mond a diagnosztika?** A **VIF** mindenhol 5,5 alatt maradt (nincs zavaró összefonódás a mutatók között). A **Breusch–Pagan teszt** (`p = 0,042` Nem-Reloadban) igazolta, hogy a korai kieséseknél nagyobb a szórás, ezért kötelező volt a robusztus **HC3** hibabecslés. A **Ramsey RESET** (`p < 0,001`) pedig azt üzeni: *a kapcsolat nem egyenes vonalú* — például a zónaszélén maradás segít, de a viharba csúszás hirtelen ront. Ez indokolja a faalapú ML és PDP görbéket! A **Hosmer–Lemeshow teszt** (`p = 0,570`, `ECE = 0,064`) bizonyítja, hogy ha a modell 60% győzelmi esélyt mond, ténylegesen kb. 60%-ban nyersz.
+:::
+
+### Design A (`N = 2 298` panel): Dinamikus meccsközi állapotmodellek és validáció
+
+Mivel ugyanazon meccsből több 30 másodperces pillanatot vettünk ki, az egyező `match_id`-jú megfigyelések hibái korrelálnak. Ezt **meccs-klaszterezett robusztus standard hibákkal** (`match_id`-clustered SE), valamint **Fractional Logit (GLM Binomial)** és **Klaszterezett Logit + Átlagos Marginális Hatás (AME)** becsléssel kezeltük:
+
+$$y_{it} = \alpha + \mathbf{z}_{it}^{\top}\boldsymbol{\delta} + u_{it}, \qquad \mathbb{E}[\text{placement\_pct}_{it} \mid \mathbf{z}_{it}] = \Lambda(\mathbf{z}_{it}^{\top}\boldsymbol{\theta}), \qquad \text{AME}_k = \frac{1}{NT}\sum_{i,t}\hat{p}_{it}(1 - \hat{p}_{it})\hat{\gamma}_k$$
+
+```{python}
+#| label: tbl-design-a-coefs
+ols_a = {r["term"]: r for r in da_e["ols_placement_pct"]["coefficients"]}
+std_a = {r["feature"]: r["std_beta"] for r in da_e["ols_placement_pct"]["standardized_betas"]}
+frac_a = {r["feature"]: r for r in da_e["fractional_logit_placement_pct"]["ame"]}
+logit_a = {r["term"]: r for r in da_e["logit_is_win"]["coefficients"]}
+ame_a = {r["feature"]: r for r in da_e["logit_is_win"]["ame"]}
+vif_a = {r["feature"]: r["vif"] for r in da_e["vif"]}
+
+rows_a = []
+for feat in da_e["features"]:
+    o = ols_a[feat]
+    f = frac_a[feat]
+    l = logit_a[feat]
+    a = ame_a[feat]
+    rows_a.append({
+        "Dinamikus változó (t-ig)": FEAT_HU.get(feat, feat),
+        "OLS β (Klaszt. SE)": f"{fmt_dec(o['coef'], 4)}{sig_stars(o['p_value'])} ({fmt_dec(o['se'], 4)})",
+        "OLS β_std": fmt_dec(std_a[feat], 3),
+        "Frac. Logit AME": fmt_dec(f["ame"], 4),
+        "Win Logit OR": fmt_dec(l["odds_ratio"], 2),
+        "Win AME (dy/dx)": f"{fmt_dec(a['ame'], 3)}{sig_stars(a['p_value'])}",
+        "VIF": fmt_dec(vif_a[feat], 2),
+    })
+show_md_table(pd.DataFrame(rows_a))
+```
+
+```{python}
+#| label: tbl-design-a-cv
+cv_rows = [
+    {
+        "Validációs séma": "5-Fold GroupKFold (meccs-szintre aggregálva, N=94)",
+        "LightGBM R² / RMSE": f"{fmt_dec(gkf_m['lightgbm_reg']['r2'], 3)} / {fmt_dec(gkf_m['lightgbm_reg']['rmse'], 3)}",
+        "XGBoost R² / RMSE": f"{fmt_dec(gkf_m['xgboost_reg']['r2'], 3)} / {fmt_dec(gkf_m['xgboost_reg']['rmse'], 3)}",
+        "Ridge R²": fmt_dec(gkf_m["ridge_reg"]["r2"], 3),
+        "Win AUC (LGB / XGB / L2-Logit)": f"{fmt_dec(gkf_m['lightgbm_clf']['roc_auc'], 3)} / {fmt_dec(gkf_m['xgboost_clf']['roc_auc'], 3)} / {fmt_dec(gkf_m['linear_l2_clf']['roc_auc'], 3)} (fold átl. {fmt_dec(gkf_m['mean_fold_match_auc']['linear_l2'], 3)})",
+    },
+    {
+        "Validációs séma": "5-Fold StratifiedGroupKFold (meccs-szintre aggregálva, N=94)",
+        "LightGBM R² / RMSE": f"{fmt_dec(sgkf_m['lightgbm_reg']['r2'], 3)} / {fmt_dec(sgkf_m['lightgbm_reg']['rmse'], 3)}",
+        "XGBoost R² / RMSE": f"{fmt_dec(sgkf_m['xgboost_reg']['r2'], 3)} / {fmt_dec(sgkf_m['xgboost_reg']['rmse'], 3)}",
+        "Ridge R²": fmt_dec(sgkf_m["ridge_reg"]["r2"], 3),
+        "Win AUC (LGB / XGB / L2-Logit)": f"{fmt_dec(sgkf_m['lightgbm_clf']['roc_auc'], 3)} / {fmt_dec(sgkf_m['xgboost_clf']['roc_auc'], 3)} / {fmt_dec(sgkf_m['linear_l2_clf']['roc_auc'], 3)} (fold átl. {fmt_dec(sgkf_m['mean_fold_match_auc']['linear_l2'], 3)})",
+    },
+    {
+        "Validációs séma": "Időbeli Out-of-Time (Release-39.x [44] -> 40.x/41.x [50])",
+        "LightGBM R² / RMSE": f"{fmt_dec(oot_m['lightgbm_reg']['r2'], 3)} / {fmt_dec(oot_m['lightgbm_reg']['rmse'], 3)}",
+        "XGBoost R² / RMSE": f"{fmt_dec(oot_m['xgboost_reg']['r2'], 3)} / {fmt_dec(oot_m['xgboost_reg']['rmse'], 3)}",
+        "Ridge R²": fmt_dec(oot_m["ridge_reg"]["r2"], 3),
+        "Win AUC (LGB / XGB / L2-Logit)": f"{fmt_dec(oot_m['lightgbm_clf']['roc_auc'], 3)} / {fmt_dec(oot_m['xgboost_clf']['roc_auc'], 3)} / {fmt_dec(oot_m['linear_l2_clf']['roc_auc'], 3)}",
+    },
+]
+show_md_table(pd.DataFrame(cv_rows))
+```
+
+A Design A panelökonometriai mutatói: OLS $R^2 = `{python} fmt_dec(da_e["ols_placement_pct"]["r2"], 3)`` (Fractional Logit deviancia Pseudo-$R^2 = `{python} fmt_dec(da_e["fractional_logit_placement_pct"]["pseudo_r2_deviance"], 3)``), standard BR nyers helyezés robusztussági OLS (`N = 74` meccs, `{python} fmt_int(da_e["standard_br_raw_placement_ols"]["n_obs"])` pillanat) $R^2 = `{python} fmt_dec(da_e["standard_br_raw_placement_ols"]["r2"], 3)``; Logit McFadden Pseudo-$R^2 = `{python} fmt_dec(da_e["logit_is_win"]["mcfadden_pseudo_r2"], 3)`` (Wald $\chi^2 = `{python} fmt_dec(da_e["logit_is_win"]["wald_chi2"], 2)``, $p = `{python} fmt_p(da_e["logit_is_win"]["wald_p_value"])``), max VIF $= `{python} fmt_dec(max(r["vif"] for r in da_e["vif"]), 2)``.
+
+```{python}
+#| label: fig-validation-roc-calib
+#| fig-cap: "1. ábra: A meccsszintű győzelem-előrejelző modell (Design B) keresztvalidált ROC- és kalibrációs görbéi, valamint a Design A és Design B modellen kívüli (OOS) teljesítményének összevetése."
+
+fig, axes = plt.subplots(1, 3, figsize=(15.8, 5.0))
+
+# Panel A: ROC Curves (Design B)
+roc_f = db_full["penalized_logit_5fold_cv"]["roc_curve_l2_oof"]
+roc_nr = db_nr["penalized_logit_5fold_cv"]["roc_curve_l2_oof"]
+axes[0].plot(roc_f["fpr"], roc_f["tpr"], color="#1D4ED8", lw=2.3,
+             label=f"Teljes BR (N=94): AUC = {fmt_dec(cv_f['roc_auc'], 3)}")
+axes[0].plot(roc_nr["fpr"], roc_nr["tpr"], color="#059669", lw=2.0, ls="--",
+             label=f"Nem-Reload (N=74): AUC = {fmt_dec(cv_nr['roc_auc'], 3)}")
+axes[0].plot([0, 1], [0, 1], color="#94A3B8", ls=":", lw=1.2, label="Véletlen tipp (0,500)")
+axes[0].set_title("A) Design B 5-Fold CV ROC-görbe")
+axes[0].set_xlabel("Hamis pozitív arány (1 - Specificitás)")
+axes[0].set_ylabel("Valódi pozitív arány (Szenzitivitás)")
+axes[0].legend(loc="lower right", fontsize=8.5, frameon=True)
+
+# Panel B: Hosmer-Lemeshow Calibration (Design B N=94)
+bins_df = pd.DataFrame(cal_f["bins"])
+axes[1].plot([0, 1], [0, 1], color="#94A3B8", ls=":", lw=1.2, label="Tökéletes kalibráció")
+axes[1].plot(bins_df["mean_pred"], bins_df["mean_obs"], "o-", color="#1D4ED8", lw=2.2, ms=7,
+             label=f"L2 Logit OOF (HL p = {fmt_dec(cal_f['hl_p_value'], 3)})")
+offsets = [(10, -13), (10, -13), (-14, 10), (10, -13), (-14, 10)]
+for idx_b, (_, r) in enumerate(bins_df.iterrows()):
+    ox, oy = offsets[idx_b % len(offsets)]
+    axes[1].annotate(f"n={int(r['n'])}", (r["mean_pred"], r["mean_obs"]),
+                     textcoords="offset points", xytext=(ox, oy), ha="center",
+                     fontsize=8.2, color="#334155",
+                     bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.8))
+axes[1].set_xlim(0.05, 0.88)
+axes[1].set_ylim(0.05, 0.88)
+axes[1].set_title(f"B) Kalibrációs görbe (ECE = {fmt_dec(cal_f['ece'], 3)})")
+axes[1].set_xlabel("Modell által jósolt P(Győzelem)")
+axes[1].set_ylabel("Tényleges győzelmi arány")
+axes[1].legend(loc="upper left", fontsize=8.5, frameon=True)
+
+# Panel C: Design A vs Design B Benchmark (Horizontal bars to eliminate label overlap)
+comp_labels = [
+    "Design A LGB\n(GroupKFold)",
+    "Design A LGB\n(Strat. GKF)",
+    "Design A LGB\n(Időbeli OOT)",
+    "Design B HC3 OLS\n(Teljes, N=94)",
+    "Design B HC3 OLS\n(Nem-Reload, N=74)",
+]
+comp_r2 = [
+    gkf_m["lightgbm_reg"]["r2"],
+    sgkf_m["lightgbm_reg"]["r2"],
+    oot_m["lightgbm_reg"]["r2"],
+    db_full["ols_hc3"]["r2"],
+    db_nr["ols_hc3"]["r2"],
+]
+bar_cols = ["#60A5FA", "#3B82F6", "#2563EB", "#059669", "#047857"]
+y_c = np.arange(len(comp_labels))
+bars = axes[2].barh(y_c, comp_r2, color=bar_cols, height=0.58)
+axes[2].set_yticks(y_c)
+axes[2].set_yticklabels(comp_labels, fontsize=8.3)
+axes[2].set_xlabel("Magyarázott variancia (R²)")
+axes[2].set_title("C) Helyezés-előrejelzés (R²): A vs. B")
+axes[2].set_xlim(0, max(comp_r2) * 1.24)
+axes[2].grid(axis="y", visible=False)
+for b, val in zip(bars, comp_r2):
+    axes[2].text(val + 0.015, b.get_y() + b.get_height()/2, fmt_dec(val, 3),
+                 ha="left", va="center", fontsize=8.6, fontweight="bold")
+
+plt.tight_layout()
+plt.show()
+```
+
+::: {.callout-tip title="Mit jelent ez egyszerűen, a meccsen?"}
+Miért csak közepes (`AUC ≈ 0,52–0,57`, helyezés `R² ≈ 0,19`) a *meccsközbeni* pillanatfelvétel (`Design A`), miközben a *teljes meccs-rátás* modell (`Design B`) már **0,686-os AUC-t** és **46–61%-os R²-et** ér el?
+**A válasz teljesen emberi:** A meccs 6. percében egy olyan csapat, amely végül `#1` lesz, és egy olyan csapat, amely végül `#2` vagy `#3` lesz, szinte hajszálpontosan ugyanúgy játszik. A végső trófea (`#1` vs `#2–#5`) az utolsó 2–3 végjáték-harcban dől el! Ezzel szemben az, hogy ki esik ki korán a 35. helyen vs. ki jut be a Top 10-be, már meccs közben is látszik (`R² = 0,19`).
+:::
+
+---
+
+## Feature fontosság: Mitől függ igazán a helyezés és a győzelem? {#sec-importance}
+
+```{python}
+#| label: fig-effects-shap
+#| fig-cap: "2. ábra: Bal oldalon a Design B meccsszintű sztenderdizált OLS hatásai és L2 Logit súlyai (negatív OLS = jobb helyezés), jobb oldalon a Design A LightGBM nemlineáris SHAP fontossági rangsora."
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.5, 5.8))
+
+# Panel A: Design B OLS standardized betas (top 10 by abs magnitude)
+b_df = pd.DataFrame(db_full["ols_hc3"]["standardized_betas"]).head(10).iloc[::-1]
+b_labels = [FEAT_HU.get(f, f) for f in b_df["feature"]]
+b_colors = ["#059669" if v < 0 else "#DC2626" for v in b_df["std_beta"]]
+ax1.barh(range(len(b_df)), b_df["std_beta"], color=b_colors, height=0.62)
+ax1.axvline(0, color="#334155", lw=1.0)
+ax1.set_yticks(range(len(b_df)))
+ax1.set_yticklabels(b_labels, fontsize=9)
+ax1.set_xlabel("Standardizált β (negatív = jobb, #1-hez közelebbi helyezés)")
+ax1.set_title("A) Design B (N=94) OLS β_std Top 10 hajtóerő")
+ax1.grid(axis="y", visible=False)
+for idx, (_, r) in enumerate(b_df.iterrows()):
+    v = r["std_beta"]
+    offset = -0.02 if v < 0 else 0.02
+    ha = "right" if v < 0 else "left"
+    ax1.text(v + offset, idx, f"{fmt_dec(v, 2)}{sig_stars(r['p_value'])}", va="center", ha=ha, fontsize=8.3)
+ax1.set_xlim(b_df["std_beta"].min() - 0.16, b_df["std_beta"].max() + 0.16)
+
+# Panel B: Design A SHAP global importance (top 10)
+shap_df = pd.DataFrame(da_ml["shap_global_importance"]).head(10).iloc[::-1]
+s_labels = [FEAT_HU.get(f, f) for f in shap_df["feature"]]
+s_colors = ["#1D4ED8" if c < 0 else "#EA580C" for c in shap_df["direction_corr_placement"]]
+ax2.barh(range(len(shap_df)), shap_df["mean_abs_shap_placement"] * 100.0, color=s_colors, height=0.62)
+ax2.set_yticks(range(len(shap_df)))
+ax2.set_yticklabels(s_labels, fontsize=9)
+ax2.set_xlabel("Átlagos |SHAP| hatás (százalékpontban, kék = javítja a helyezést)")
+ax2.set_title("B) Design A LightGBM SHAP fontosság (Top 10)")
+ax2.grid(axis="y", visible=False)
+for idx, (_, r) in enumerate(shap_df.iterrows()):
+    val = r["mean_abs_shap_placement"] * 100.0
+    ax2.text(val + 0.04, idx, fmt_dec(val, 2), va="center", ha="left", fontsize=8.3)
+ax2.set_xlim(0, shap_df["mean_abs_shap_placement"].max() * 100.0 * 1.18)
+
+plt.tight_layout()
+plt.show()
+```
+
+::: {.callout-tip title="Mit jelent ez egyszerűen, a meccsen?"}
+A két grafikon együtt megmutatja a teljes képet:
+1. **Mitől lesz jó a helyezésed (`Design B` balra)?** Három dolog uralja a táblát: **(a) Zónaszél-kontroll (`zone_edge_share`, $\beta_{\text{std}} = -0,50$)** — a zóna szélén történő okos forgás; **(b) Kapott sebzés minimalizálása (`dmg_taken_rate`, $\beta_{\text{std}} = +0,46$, Nem-Reloadban $+0,65, p=0,034$)**; és **(c) Valódi játékosok elleni sebzés (`human_dmg_rate`, $\beta_{\text{std}} = -0,33$, Nem-Reloadban $-0,43, p=0,034$)**.
+2. **Mit figyel a nemlineáris ML modell meccs közben (`Design A` jobbra)?** Az aktuális előrehaladás (`t_min`, `storm_phase_idx`) mellett a **zóna szélétől mért távolság (`dist_to_zone_edge_m`)**, a **mozgékonyság (`sprint_share_30s`)**, a **humán sebzésütem (`human_dmg_dealt_rate_to_t`)** és a **csapat-távolság (`team_spread_m`)** hordozza a legnagyobb szétválasztó erőt.
+:::
+
+### Győztes (`#1`) vs. Nem-győztes (`>1`) profilok játékfázisok szerint
+
+```{python}
+#| label: fig-phase-profiles
+#| fig-cap: "3. ábra: Győztes (#1) és Nem-győztes (>1) csapatok medián mutatói Early, Midgame és Endgame bontásban (a zárójelben a Mann–Whitney U teszt p-értéke)."
+
+phases = ["Early", "Midgame", "Endgame"]
+phase_hu = {"Early": "Korai játék\n(Early)", "Midgame": "Középjáték\n(Midgame)", "Endgame": "Végjáték\n(Endgame)"}
+key_metrics = [
+    ("first_hit_share_to_t", "Első találat arány (HvH harcok)", True),
+    ("dmg_taken_rate_to_t", "Kapott sebzés / perc", False),
+    ("total_hp_t", "Aktuális HP + Shield", False),
+    ("team_spread_m", "Csapattárs-távolság (m)", False),
+]
+
+fig, axes = plt.subplots(2, 2, figsize=(13.5, 8.2))
+axes = axes.ravel()
+
+for ax, (m_key, m_title, is_pct) in zip(axes, key_metrics):
+    w_vals, l_vals, p_vals = [], [], []
+    for ph in phases:
+        row = next(r for r in strat["phase_profiles_win_vs_nonwin"][ph] if r["metric"] == m_key)
+        # Use median for skewed metrics (spread, dmg_taken), mean for bounded shares when median ties at 0.5
+        use_mean = m_key in ("first_hit_share_to_t",)
+        wv = row["win_mean"] if use_mean else row["win_median"]
+        lv = row["nonwin_mean"] if use_mean else row["nonwin_median"]
+        w_vals.append(wv * 100.0 if is_pct else wv)
+        l_vals.append(lv * 100.0 if is_pct else lv)
+        p_vals.append(row["mann_whitney_p"])
+
+    x = np.arange(len(phases))
+    w = 0.34
+    b1 = ax.bar(x - w/2, w_vals, width=w, color="#1D4ED8", label="Győztes (#1)")
+    b2 = ax.bar(x + w/2, l_vals, width=w, color="#94A3B8", label="Nem-győztes (>1)")
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"{phase_hu[ph]}\n(p={fmt_p(pv)})" for ph, pv in zip(phases, p_vals)], fontsize=9)
+    ax.set_title(m_title)
+    if is_pct:
+        ax.yaxis.set_major_formatter(mtick.PercentFormatter())
+    ax.grid(axis="x", visible=False)
+    ymax = max(w_vals + l_vals)
+    ax.set_ylim(0, ymax * 1.22 if ymax > 0 else 1)
+    for bar in list(b1) + list(b2):
+        h = bar.get_height()
+        ax.text(bar.get_x() + bar.get_width()/2, h + ymax*0.02, fmt_dec(h, 1),
+                ha="center", va="bottom", fontsize=8.3, fontweight="bold")
+
+axes[0].legend(loc="upper left", frameon=True, fontsize=9)
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-endgame-profile
+end_rows = []
+for r in strat["phase_profiles_win_vs_nonwin"]["Endgame"]:
+    end_rows.append({
+        "Végjáték mutató (Endgame)": FEAT_HU.get(r["metric"], r["metric"]),
+        "Győztes (#1) átlag [medián]": f"{fmt_dec(r['win_mean'], 2)} [{fmt_dec(r['win_median'], 2)}]",
+        "Nem-győztes (>1) átlag [medián]": f"{fmt_dec(r['nonwin_mean'], 2)} [{fmt_dec(r['nonwin_median'], 2)}]",
+        "Mann–Whitney p": f"{fmt_p(r['mann_whitney_p'])}{sig_stars(r['mann_whitney_p'])}",
+    })
+show_md_table(pd.DataFrame(end_rows))
+```
+
+::: {.callout-tip title="Mit jelent ez egyszerűen, a meccsen?"}
+Nézd meg a 3. ábrát — ez a meccs pszichológiai és taktikai története:
+- **Korai játék (Early):** A győztesek máris gyakrabban ütik be az első lövést (`53,4%` vs `45,9%`, $p=0,002$).
+- **Középjáték (Midgame):** A győztesek magasabb pajzzsal közlekednek (`182,6` vs `173,1` HP, $p=0,005$), és **kevesebb felesleges középjátékbeli csetepatéba keverednek** (a nem-győztesek medián sebzéscseréje magasabb, $p<0,001$ — sokszor third-party áldozatai lesznek).
+- **Végjáték (Endgame):** Itt nyílik szét drámaian az olló! A győztesek **63,5%-ban övék az első találat** (vs `55,6%`, **$p < 0,001$**), szorosabban mozognak együtt (`19,4 m` vs `24,1 m` medián távolság), és **24%-kal kevesebb sebzést kapnak percenként** (`36,0` vs `47,1` medián, **$p = 0,005$**).
+:::
+
+---
+
+## Nemlineáris stratégiai görbék és kontrafaktuális szimuláció {#sec-strategy}
+
+```{python}
+#| label: fig-strategy-curves
+#| fig-cap: "4. ábra: Empirikus győzelmi arányok és helyezési görbék a 4 legfontosabb irányítható stratégiai döntés mentén (Design B meccsszintű kvintilis/kvartilis sávok ± 1 SE és Design A LightGBM PDP görbe)."
+
+fig, axes = plt.subplots(2, 2, figsize=(13.8, 8.6))
+axes = axes.ravel()
+
+# Panel 1: zone_edge_share (Design B quartiles)
+tmp = match_df.copy()
+tmp["q_edge"] = pd.qcut(tmp["zone_edge_share"], 4, labels=["Q1 (Közép/Vihar)\n<37%", "Q2\n37–54%", "Q3\n54–69%", "Q4 (Pinwheel szél)\n>69%"])
+g1 = tmp.groupby("q_edge", observed=False).agg(
+    win=("is_win", "mean"),
+    win_se=("is_win", lambda s: s.std(ddof=1)/np.sqrt(len(s))),
+    rank50=("placement_pct", lambda s: (1.0 + s * 49.0).mean()),
+).reset_index()
+ax = axes[0]
+ax_r = ax.twinx()
+ax.bar(range(len(g1)), g1["win"]*100, color="#DBEAFE", edgecolor="#1D4ED8", lw=1.2, width=0.55, label="Győzelmi arány (%)")
+ax_r.plot(range(len(g1)), g1["rank50"], "o-", color="#DC2626", lw=2.3, ms=7, label="Átlag 50-es rang (alacsonyabb = jobb)")
+ax.set_xticks(range(len(g1)))
+ax.set_xticklabels(g1["q_edge"], fontsize=8.5)
+ax.set_ylabel("Győzelmi arány (%)", color="#1D4ED8")
+ax_r.set_ylabel("Ekvivalens 50-es rang (#1..#50)", color="#DC2626")
+ax.set_ylim(0, 72)
+ax_r.set_ylim(0, g1["rank50"].max() * 1.25)
+ax.set_title("A) Zónaszélen játszott arány (zone_edge_share)")
+ax.grid(axis="x", visible=False)
+ax_r.grid(False)
+for i, r in g1.iterrows():
+    ax_r.annotate(f"#{fmt_dec(r['rank50'], 1)}", (i, r["rank50"]), xytext=(0, 7), textcoords="offset points", ha="center", color="#DC2626", fontsize=8.5, fontweight="bold")
+
+# Panel 2: team_first_hit_share (Design B quartiles)
+tmp["q_fh"] = pd.qcut(tmp["team_first_hit_share"], 4, labels=["Q1 (Reaktív)\n<42%", "Q2\n42–56%", "Q3\n56–67%", "Q4 (Kezdeményező)\n>67%"])
+g2 = tmp.groupby("q_fh", observed=False).agg(
+    win=("is_win", "mean"),
+    win_se=("is_win", lambda s: s.std(ddof=1)/np.sqrt(len(s))),
+    n=("is_win", "count"),
+).reset_index()
+ax = axes[1]
+bars = ax.bar(range(len(g2)), g2["win"]*100, yerr=g2["win_se"]*100, capsize=4, color=["#94A3B8", "#60A5FA", "#3B82F6", "#1D4ED8"], width=0.55)
+ax.set_xticks(range(len(g2)))
+ax.set_xticklabels(g2["q_fh"], fontsize=8.5)
+ax.set_ylabel("Győzelmi arány (%)")
+ax.set_ylim(0, 102)
+ax.set_title("B) Első találat aránya humán harcokban (team_first_hit_share)")
+ax.grid(axis="x", visible=False)
+for b, val, se_val in zip(bars, g2["win"]*100, g2["win_se"]*100):
+    ax.text(b.get_x() + b.get_width()/2, val + se_val + 2.8, f"{fmt_dec(val, 1)}%", ha="center", va="bottom", fontsize=9, fontweight="bold", color="#1E293B")
+
+# Panel 3: dmg_taken_rate (Design B quartiles)
+tmp["q_dt"] = pd.qcut(tmp["dmg_taken_rate"], 4, labels=["Q1 (Alacsony)\n<57/perc", "Q2\n57–83/perc", "Q3\n83–124/perc", "Q4 (Magas)\n>124/perc"])
+g3 = tmp.groupby("q_dt", observed=False).agg(
+    win=("is_win", "mean"),
+    rank50=("placement_pct", lambda s: (1.0 + s * 49.0).mean()),
+).reset_index()
+ax = axes[2]
+ax_r = ax.twinx()
+ax.bar(range(len(g3)), g3["win"]*100, color="#D1FAE5", edgecolor="#059669", lw=1.2, width=0.55)
+ax_r.plot(range(len(g3)), g3["rank50"], "s-", color="#DC2626", lw=2.3, ms=7)
+ax.set_xticks(range(len(g3)))
+ax.set_xticklabels(g3["q_dt"], fontsize=8.5)
+ax.set_ylabel("Győzelmi arány (%)", color="#059669")
+ax_r.set_ylabel("Ekvivalens 50-es rang (#1..#50)", color="#DC2626")
+ax.set_ylim(0, 75)
+ax_r.set_ylim(0, g3["rank50"].max() * 1.25)
+ax.set_title("C) Kapott sebzés üteme (dmg_taken_rate)")
+ax.grid(axis="x", visible=False)
+ax_r.grid(False)
+for i, r in g3.iterrows():
+    ax_r.annotate(f"#{fmt_dec(r['rank50'], 1)}", (i, r["rank50"]), xytext=(0, 7), textcoords="offset points", ha="center", color="#DC2626", fontsize=8.5, fontweight="bold")
+
+# Panel 4: Design A LightGBM PDP for zone_dist_ratio
+pdp_zdr = pd.DataFrame(da_ml["pdp_optimal_strategy_curves"]["zone_dist_ratio"])
+ax = axes[3]
+ax.plot(pdp_zdr["grid_value"], pdp_zdr["pred_equiv_rank_50"], "o-", color="#1D4ED8", lw=2.2, ms=5, label="Várható 50-es rang (PDP)")
+ax.axvspan(0.55, 0.90, color="#10B981", alpha=0.14, label="Optimális / külső zónasáv")
+ax.axvline(1.0, color="#DC2626", ls="--", lw=1.4, label="Viharfal határa (d/R = 1,0)")
+ax.set_xlabel("Aktív zónaközpont-távolság arány (d/R)")
+ax.set_ylabel("Várható 50-es rang (#1..#50)")
+ax.set_title("D) Design A LightGBM PDP: Zónapozíció (d/R)")
+ax.legend(loc="best", fontsize=8.2, frameon=True)
+
+plt.tight_layout()
+plt.show()
+```
+
+::: {.callout-tip title="Mit jelent ez egyszerűen, a meccsen?"}
+1. **A „Pinwheel / Szélzóna” hatás (`A` és `D` panel):** Azok a meccsek, ahol a csapat a zóna külső gyűrűjében (`0,6 ≤ d/R ≤ 1,0`) mozog a legtöbbet (`Q4 >69%`), átlagosan **#`{python} fmt_dec(g1.iloc[3]['rank50'], 1)` körül végeznek**, szemben a legritkábban szélen játszó negyed (`Q1 <37%`) **#`{python} fmt_dec(g1.iloc[0]['rank50'], 1)`-es** átlagával! Miért? Zero Build-ben nincs épített fedezék — aki a kör széléről jön be, annak **biztosan nincs senki a hátában**, és mindig ő néz befelé a viharból befutókra.
+2. **Az első találat mindent visz (`B` panel):** Ha a csapat az első találatok terén a felső negyedben van (`Q4 >67%`), a győzelmi arány elképesztő **`{python} fmt_dec(g2.iloc[3]['win']*100, 1)`%**; az alsó felében (`<56%`, `Q1`–`Q2`) viszont mindössze **`{python} fmt_dec(g2.iloc[1]['win']*100, 1)`%–`{python} fmt_dec(g2.iloc[0]['win']*100, 1)`%** között mozog! A nyers harci adatokban az első találatot elérő csapat **81,8%-ban** nyerte meg a lezárt humán harcokat, szemben a reakcióra kényszerülők **29,2%-ával**!
+3. **A sebzéscsökkentés az igazi szűrő (`C` panel):** Ha meccsenként 124+ HP/perc sebzést kapsz (`Q4`), a győzelmi arány bezuhan és a rangod romlik; `57` HP/perc alatt (`Q1`) jönnek a sorozatos győzelmek.
+:::
+
+### Kontrafaktuális „Mi lenne, ha…?” szimuláció
+
+Megszámoltuk, mekkora várható helyezés-javulást ($\Delta\text{rang}$ 50 csapatos lobbyban) és győzelmiesély-növekedést ($\Delta P(\text{Win})$ százalékpontban) eredményez, ha egyetlen szabályozható stratégiai mutatót a gyengébb negyedből (`25.` vagy `75.` percentilis) az optimális negyedbe (`75.` vagy `25.` percentilis) tolunk el, minden más tényezőt változatlanul hagyva.
+
+```{python}
+#| label: fig-counterfactuals
+#| fig-cap: "5. ábra: Kontrafaktuális stratégiai hatásmátrix (Design B modell): az egyes játékbeli döntések kedvezőtlen negyedből az optimális negyedbe való eltolásának várható haszna."
+
+cf_b = pd.DataFrame(strat["match_level_counterfactuals"]).copy()
+cf_b = cf_b.sort_values("delta_win_prob_pp", ascending=True).reset_index(drop=True)
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 4.9), sharey=True)
+
+y = np.arange(len(cf_b))
+labels = [FEAT_HU.get(f, f) for f in cf_b["lever"]]
+
+# Left: Change in 50-team rank (negative = better!)
+cols_rank = ["#059669" if v < 0 else "#94A3B8" for v in cf_b["delta_equiv_50team_ranks"]]
+ax1.barh(y, cf_b["delta_equiv_50team_ranks"], color=cols_rank, height=0.58)
+ax1.axvline(0, color="#334155", lw=1.0)
+ax1.set_yticks(y)
+ax1.set_yticklabels(labels, fontsize=9.2)
+ax1.set_xlabel("Várható helyezésváltozás 50-es lobbyban (negatív = jobb helyezés)")
+ax1.set_title("A) Várható helyezés-javulás (Δ rang)")
+ax1.grid(axis="y", visible=False)
+for idx, val in enumerate(cf_b["delta_equiv_50team_ranks"]):
+    ha = "right" if val < 0 else "left"
+    off = -0.10 if val < 0 else 0.10
+    ax1.text(val + off, idx, f"{fmt_dec(val, 2)} hely", va="center", ha=ha, fontsize=8.5, fontweight="bold")
+ax1.set_xlim(cf_b["delta_equiv_50team_ranks"].min() - 1.2, max(cf_b["delta_equiv_50team_ranks"].max() + 1.0, 0.8))
+
+# Right: Change in Win probability (percentage points)
+ax2.barh(y, cf_b["delta_win_prob_pp"], color="#1D4ED8", height=0.58)
+ax2.axvline(0, color="#334155", lw=1.0)
+ax2.set_xlabel("Várható győzelmi esély változása (+százalékpont)")
+ax2.set_title("B) Várható győzelmi esély növekedés (Δ P[Win])")
+ax2.grid(axis="y", visible=False)
+for idx, val in enumerate(cf_b["delta_win_prob_pp"]):
+    ax2.text(val + 0.15, idx, f"+{fmt_dec(val, 2)} pp", va="center", ha="left", fontsize=8.5, fontweight="bold")
+ax2.set_xlim(0, cf_b["delta_win_prob_pp"].max() * 1.22)
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-counterfactuals
+cf_tbl = []
+for r in strat["match_level_counterfactuals"]:
+    cf_tbl.append({
+        "Stratégiai kar (Design B)": FEAT_HU.get(r["lever"], r["lever"]),
+        "Gyengébb sáv -> Optimális sáv": f"{fmt_dec(r['suboptimal_value'], 2)} -> {fmt_dec(r['optimal_band_value'], 2)}",
+        "Δ Helyezés (%p)": f"{fmt_dec(r['delta_placement_pct_pts'], 2)} %p",
+        "Δ Rang (50-es lobby)": f"{fmt_dec(r['delta_equiv_50team_ranks'], 2)} hely",
+        "Δ Győzelmi esély": f"+{fmt_dec(r['delta_win_prob_pp'], 2)} pp",
+    })
+show_md_table(pd.DataFrame(cf_tbl))
+```
+
+::: {.callout-tip title="Mit jelent ez egyszerűen, a meccsen?"}
+Ha csak **egyetlen dolgot** fejlesztesz a következő hetekben, a szimuláció pontos rangsort ad:
+- **Győzelemhez (`#1`):** A legnagyobb ugrást a **kezdeményező első találat (`+8,50 pp` győzelmi esély)**, a **kapott sebzés csökkentése (`+6,98 pp`)**, valamint a **humán sebzés és fejlövés-pontosság (`+5,52 pp` és `+5,25 pp`)** adja.
+- **Biztos Top helyezéshez (`placement_pct`):** A legnagyobb rang-ugrást a **zónaszél-kontroll (`-4,16` helyezés 50-es lobbyban)** és a **kapott sebzés mérséklése (`-2,57` helyezés)** hozza.
+:::
+
+---
+
+## Optimális stratégiai playbook és tudományos korlátok {#sec-playbook}
+
+### Konkrét, számszerűsített meccs-playbook
+
+1. **Drop és korai játék (`0–3. perc`):** Kerüld a felesleges 50/50 leszállásokat, ahol nincs garantált első lövésed. Korai gyengébb pozíció (`early_zone_dist_ratio`) önmagában még korrigálható, de csak ha nem halmozol fel kapott sebzést (`dmg_taken_rate < 60/perc`).
+2. **Középjáték és rotáció (`3–12. perc`):** Ne ülj be korán a kör közepébe passzívan, és ne is várj a viharba szorulásig — célozd a **`0,6 <= d/R <= 1,0` külső gyűrűt (pinwheel)**, hogy ne kapj oldalról vagy hátulról third-party tüzet. Középjátékban tartsd `180+` HP+Shielden a csapatot, és kerüld az értelmetlen nyílt terepi csetepatékat.
+3. **Harckezdeményezés és bot-szűrés:** Ha nem ti adjátok le az első találatot (`first_hit`), inkább bontsátok a harcot fedezék mögé és pozícionáljatok újra — az adatok alapján **81,8% vs. 29,2%** a nyerési esélykülönbség! Ne pazarolj időt és pozíciót AI botok üldözésére (`bot_dmg_share` csökkentése `+3,38 pp` győzelmi esélyt ér).
+4. **Végjáték (`Storm Phase 3+`):** Szorítsátok össze a csapatot **`<= 20 méteren` belülre** (`team_spread_median_m` győztes medián `19,4 m`), lőjetek fókuszáltan ugyanarra a célpontra (`first_hit_share` `>63%`), és azonnali prioritás a kapott sebzés elkerülése fedezék/domborzat használatával.
+
+### Ökonometriai és adatkorlátok (őszintén)
+
+- **Megfigyeléses adatok vs. ok-okozat:** Ez a 94 meccs egy adott játékos/csapat valós meccstörténetét rögzíti (magas, `43,6%`-os győzelmi rátával). A regressziós és ML becslések erős **feltételes összefüggéseket** tárnak fel, de nem randomizált kísérletből származnak (pl. egy képzettebb csapat ellenfeleinek minősége vagy rejtett MMR változhat).
+- **Kis mintaméret (`N = 94` meccs):** Bár a dinamikus panel `2 298` sort tartalmaz, a független meccsek száma `94` (`74` Nem-Reload, `20` Reload), így a többváltozós lineáris modellekben az egyes együtthatók standard hibái nagyobbak.
+- **Kliensoldali hálózati relevancia (~300–500 m):** Csak a saját csapatunk teljes mozgása és életerő-idősora látható végig hibátlanul; a távoli ellenfelek harcai nem szerepelnek a modellben, amíg be nem lépnek a relevancia-buborékba.
+- **Zero Build specifikusság:** Az eredmények kizárólag Zero Build Battle Royale taktikára érvényesek (`builds = 0`, `edits = 0`); Build módban az építés teljesen átírja a `team_spread` és `zone_edge_share` optimális értékeit.

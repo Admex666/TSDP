@@ -1,0 +1,798 @@
+---
+title: "Fortnite Replay Adatbázis — Teljes Adatminőségi és Lefedettségi Audit"
+subtitle: "Mit tudunk kiolvasni 100 saját Zero Build replay fájlból, hol vannak a rejtett adatcsapdák, és milyen sorrendben érdemes elemzést vagy modellt építeni rá?"
+author: "Fortnite AI Ops — Data Analyst"
+date: "2026-12-23"
+lang: hu
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    toc-title: "Tartalomjegyzék"
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    code-summary: "Kód mutatása"
+    df-print: paged
+    fig-responsive: true
+    include-in-header:
+      text: |
+        <style>
+          img.figure-img, .cell-output-display img, .quarto-figure img {
+            max-width: 100% !important;
+            height: auto !important;
+          }
+          .quarto-figure, .cell-output-display {
+            max-width: 100%;
+          }
+          code, li, p {
+            overflow-wrap: anywhere;
+          }
+          :not(pre) > code {
+            white-space: normal !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
+          }
+          pre, div.sourceCode {
+            max-width: 100%;
+            overflow-x: auto;
+          }
+          .table, table {
+            display: block;
+            max-width: 100%;
+            overflow-x: auto;
+          }
+        </style>
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| include: false
+
+import sys
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mtick
+import numpy as np
+import pandas as pd
+import seaborn as sns
+from IPython.display import Markdown, display
+
+# Quarto a reports/ mappából futtatja a dokumentumot; a scripts/ mappát relatívan csatoljuk
+PROJECT_ROOT = Path("..").resolve()
+if not (PROJECT_ROOT / "scripts" / "audit_data_coverage.py").exists():
+    PROJECT_ROOT = Path(".").resolve()
+
+SCRIPTS_DIR = PROJECT_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from audit_data_coverage import connect_db, run_full_audit  # noqa: E402
+
+DB_PATH = PROJECT_ROOT / "data" / "fortnite.duckdb"
+PARQUET_DIR = PROJECT_ROOT / "data" / "parquet"
+
+con = connect_db(DB_PATH, read_only=True)
+try:
+    audit = run_full_audit(con, parquet_dir=PARQUET_DIR)
+finally:
+    con.close()
+
+# Egységes, jól olvasható ábrastílus (magyar ékezeteket támogató betűkészlettel)
+sns.set_theme(style="whitegrid", context="notebook")
+plt.rcParams.update({
+    "figure.dpi": 160,
+    "savefig.dpi": 180,
+    "font.sans-serif": ["DejaVu Sans", "Segoe UI", "Arial"],
+    "axes.edgecolor": "#CCCCCC",
+    "axes.linewidth": 0.8,
+    "axes.titlesize": 12.5,
+    "axes.titleweight": "bold",
+    "axes.labelsize": 10.5,
+})
+
+# Gyakran hivatkozott bontások gyors elérése
+ing = audit["ingest_summary"]
+mc = audit["match_cohorts"]
+rp = audit["repeat_players"]
+rc = audit["relevancy_coverage"]
+cs = audit["censoring_stats"]
+cb = audit["combat_bot_split"]
+ps = audit["prematch_and_storm_checks"]
+
+
+def show_md_table(df: pd.DataFrame) -> None:
+    """Rendezett Markdown táblázat megjelenítése."""
+    display(Markdown(df.to_markdown(index=False)))
+
+
+def fmt_int(val: int | float) -> str:
+    return f"{int(val):,}".replace(",", " ")
+
+
+def fmt_dec(val: float, digits: int = 1) -> str:
+    return f"{val:,.{digits}f}".replace(",", " ").replace(".", ",")
+
+
+# Gyors segédértékek a folyószöveghez
+totals = ing["totals"]
+matches_df = mc["matches_df"]
+br_matches = matches_df[matches_df["is_br"]]
+creative_matches = matches_df[~matches_df["is_br"]]
+len_all = mc["br_length_summary"].set_index("scope").loc["all_96_br"]
+len_ge120 = mc["br_length_summary"].set_index("scope").loc["non_stub_br_ge120s"]
+
+owner_row_all = rc["by_role_all_br"].set_index("role").loc["Owner"]
+mate_row_all = rc["by_role_all_br"].set_index("role").loc["Teammate"]
+enemy_row_all = rc["by_role_all_br"].set_index("role").loc["Enemy Human"]
+bot_row_all = rc["by_role_all_br"].set_index("role").loc["Bot"]
+
+cens_win = cs["by_outcome_all_br"].set_index("match_outcome_group").loc["Win (#1)"]
+cens_nonwin = cs["by_outcome_all_br"].set_index("match_outcome_group").loc["Non-Win (owner_placement > 1)"]
+
+fights_pair = cb["fights_pair_summary"].set_index("pair_type")
+hvh_fights = fights_pair.loc["Human vs Human"]
+hvb_fights = fights_pair.loc["Human vs Bot"]
+
+ws_cov = ps["weapon_stats_coverage"].iloc[0]
+storm_cov = ps["human_pos_storm_coverage"].iloc[0]
+pre_sky = ps["prematch_and_skydiving"].iloc[0]
+spikes = ps["step_speed_spikes"].iloc[0]
+
+mst_null_br = int(br_matches["match_start_time"].isna().sum())
+mst_null_creative = int(creative_matches["match_start_time"].isna().sum())
+mst_null_all = int(matches_df["match_start_time"].isna().sum())
+```
+
+## Bevezetés és kutatási kérdés {#sec-intro}
+
+Ha ránézünk egy Fortnite `.replay` mappára, elsőre úgy tűnik, hogy minden meccsünk teljes történelme ott lapul benne: pontosan tudjuk, merre futott mindenki, ki kit lőtt le, mennyi volt a sebzés, és hogyan zárult a kör. **A valóságban viszont egy kliensoldali replay nem „mindenható” szervernapló**, hanem a saját géped szemszögéből rögzített hálózati adathalmaz.
+
+Ebben az auditban azt vizsgáltuk meg, hogy a meglévő **`{python} fmt_int(totals["total_files"])` darab `.replay` fájlból** felépített elemzési adatbázisunk mire alkalmas valójában, és hol rejt olyan torzításokat, amelyek félrevihetnek egy statisztikát vagy egy gépi tanulási (ML) modellt.
+
+**Három fő kérdésre kerestük a választ:**
+
+1. **Mit tartalmaz pontosan a meglévő adatbázis?** Milyen játékmódok, meccshosszak, játékosszámok és táblaméretek jöttek ki a feldolgozásból?
+2. **Meddig és kit látunk élesen egy meccsben?** Mekkora különbség van a saját csapatunk (`Owner` + `Teammate`), az ellenfél humán játékosok (`Enemy Human`) és a botok (`Bot`) követhetősége között?
+3. **Melyek a rejtett adatcsapdák?** Milyen hibák keletkeznek akkor, ha szűrés nélkül összemossuk a botokat a valódi játékosokkal, a félbeszakadt meccseket a győzelmekkel, vagy a különböző időbázisokat?
+
+> **Rövid válasz:** A 100 replayből **`{python} totals["ok_files"]` meccs** hibátlanul beolvasódott (`{python} len(br_matches)` Zero Build Battle Royale + `{python} len(creative_matches)` Creative/UEFN tesztpálya). Az adatok kiválóan használhatók **saját és csapattársi mozgás-, harc- és viharzóna-elemzésre**, de az ellenfél játékosok közel felénél a meccs végkimenetele hiányzik (ha a saját csapatunk hamarabb esett ki), a harci táblák közel egyharmadát pedig **könnyű AI-botok** torzítják el.
+
+---
+
+## Adatbázis és feldolgozás (Ingest) {#sec-ingest}
+
+### Mit vizsgáltunk és hogyan?
+
+A nyers `.replay` fájlokat egy `.NET 10`-es kinyerő (`MoreFortniteReplayDecompression`) és egy Python feldolgozó pipeline alakította át 13 egységes, tömörített **Parquet** táblává, majd ezeket betöltöttük egy **DuckDB** elemző adatbázisba (`data/fortnite.duckdb`). Az audit első lépésében ellenőriztük az `ingest_manifest` naplót (hány fájl sikerült és mennyi idő alatt) valamint azt, hogy a DuckDB és a Parquet fájlok sorszámai pontosan megegyeznek-e.
+
+### Mi jött ki?
+
+```{python}
+#| label: tbl-ingest
+ing_view = ing["status_counts"].rename(columns={
+    "status": "Állapot",
+    "files": "Fájlok (db)",
+    "pct_files": "Arány (%)",
+    "total_mb": "Összméret (MB)",
+    "avg_parse_ms": "Átlag feldolgozás (ms)",
+    "min_parse_ms": "Min (ms)",
+    "max_parse_ms": "Max (ms)",
+})
+show_md_table(ing_view)
+```
+
+- **98% sikerarány:** A `{python} fmt_int(totals["total_files"])` fájlból **`{python} totals["ok_files"]`** sikeresen feldolgozva (összesen `{python} fmt_dec(ing["status_counts"].loc[ing["status_counts"]["status"] == "ok", "total_mb"].iloc[0], 2)` MB nyers replay, átlagosan ~`{python} fmt_dec(ing["status_counts"].loc[ing["status_counts"]["status"] == "ok", "avg_parse_ms"].iloc[0] / 1000, 2)` másodperc / fájl).
+- **2 kieső fájl, amit a rendszer biztonságosan elkapott:**
+  - `UnsavedReplay-2026.03.26-20.52.04.replay` (`error`, `2,96 MB`): titkosítottként jelölt, de lezáratlan (félbeszakadt) replay fájl (`InvalidReplayException`).
+  - `UnsavedReplay-2026.02.18-20.47.11.replay` (`timeout`, `14,36 MB`): 60 másodperces időkorlát túllépése miatt leállítva, így nem akasztotta meg a többi 99 fájl feldolgozását.
+
+```{python}
+#| label: tbl-parity
+tbl_view = ing["table_counts"].rename(columns={
+    "table": "Tábla neve",
+    "duckdb_rows": "DuckDB sorok",
+    "parquet_rows": "Parquet sorok",
+    "parity": "Egyezés",
+})
+show_md_table(tbl_view)
+```
+
+### Mit jelent ez a gyakorlatban?
+
+1. **Teljes az összhang a tárolók között:** Mind a 13 táblánál `OK` az egyezés a Parquet fájlok és a DuckDB adatbázis között.
+2. **Nincs építés ebben az adathalmazban:** A `builds` és `edits` táblák **`0` sort** tartalmaznak, mert mind a 96 Battle Royale meccs **Zero Build** módban zajlott. Ha később Build módú meccsek is kerülnek be, a séma már készen áll rájuk, de ezen a mintán kizárólag Zero Build mozgás- és lövöldözés-analitikát tudunk építeni.
+
+---
+
+## Meccs-kohorszok: Milyen meccsek vannak az adatban? {#sec-cohorts}
+
+### Mit vizsgáltunk és hogyan?
+
+A `98` sikeres replayt játékmód (`playlist`), csapatméret, meccshossz (`length_sec`), humán- és bot-létszám, valamint viharfázisok száma szerint csoportosítottuk. Külön megkerestük a **csonka meccseket** (amelyek `120` másodpercnél rövidebbek, vagy hiányzik belőlük a saját helyezésünk), hogy lássuk, mit érdemes kiszűrni a későbbi elemzésekből.
+
+### Mi jött ki?
+
+```{python}
+#| label: fig-cohorts
+#| fig-cap: "A 98 sikeres replay megoszlása játékmódonként: bal oldalon a meccsszám és a medián meccshossz, jobb oldalon az átlagos lobby-összetétel (humán játékosok vs. AI botok)."
+
+coh = mc["cohort_summary"].copy()
+label_map = {
+    "ZeroBuild_Standard_Duo": "Zero Build Standard Duo",
+    "ZeroBuild_Standard_Trio": "Zero Build Standard Trio",
+    "ZeroBuild_Reload_Duo": "Zero Build Reload Duo",
+    "ZeroBuild_Reload_Squad": "Zero Build Reload Squad",
+    "ZeroBuild_Ranked_Duo": "Zero Build Ranked Duo",
+    "ZeroBuild_OG_Squad": "Zero Build OG Squad",
+    "ZeroBuild_SourSpawn_Duo": "Zero Build SourSpawn Duo",
+    "Creative/UEFN": "Creative / UEFN (nem BR)",
+}
+coh["label"] = coh["cohort"].map(label_map).fillna(coh["cohort"])
+coh = coh.sort_values(["is_br", "matches"], ascending=[True, True]).reset_index(drop=True)
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.4), sharey=True)
+
+y = np.arange(len(coh))
+colors_left = ["#94A3B8" if not br else "#2563EB" for br in coh["is_br"]]
+bars = ax1.barh(y, coh["matches"], color=colors_left, height=0.62, edgecolor="none")
+ax1.set_yticks(y)
+ax1.set_yticklabels(coh["label"], fontsize=10)
+ax1.set_xlabel("Meccsek száma (db)")
+ax1.set_title("Meccsszám és medián hossz játékmódonként")
+ax1.set_xlim(0, coh["matches"].max() * 1.48)
+ax1.grid(axis="y", visible=False)
+
+for bar, (_, row) in zip(bars, coh.iterrows()):
+    med_min = row["median_length_sec"] / 60.0
+    ax1.text(
+        bar.get_width() + 0.8,
+        bar.get_y() + bar.get_height() / 2,
+        f"{int(row['matches'])} db  (medián {fmt_dec(med_min, 1)} perc)",
+        va="center",
+        ha="left",
+        fontsize=9,
+        color="#1E293B",
+    )
+
+# Jobb panel: 100%-os halmozott humán vs bot arány
+human_share = 100.0 - coh["bot_share_pct"]
+bot_share = coh["bot_share_pct"]
+
+ax2.barh(y, human_share, color="#10B981", height=0.62, label="Humán játékos (%)")
+ax2.barh(y, bot_share, left=human_share, color="#F59E0B", height=0.62, label="AI Bot (%)")
+ax2.set_xlabel("Lobby összetétele (%)")
+ax2.set_title("Humán vs. Bot arány a lobbyban")
+ax2.set_xlim(0, 100)
+ax2.xaxis.set_major_formatter(mtick.PercentFormatter())
+ax2.grid(axis="y", visible=False)
+ax2.legend(
+    loc="upper center",
+    bbox_to_anchor=(0.5, -0.16),
+    ncol=2,
+    frameon=True,
+    facecolor="white",
+    framealpha=0.95,
+)
+
+for idx, (_, row) in enumerate(coh.iterrows()):
+    h_pct = 100.0 - row["bot_share_pct"]
+    b_pct = row["bot_share_pct"]
+    if h_pct >= 18:
+        ax2.text(h_pct / 2, idx, f"{fmt_dec(h_pct, 1)}%\n(med {int(row['median_humans'])})",
+                 va="center", ha="center", fontsize=8.3, color="white", fontweight="bold")
+    else:
+        ax2.text(max(h_pct / 2, 7), idx, f"{fmt_dec(h_pct, 1)}%",
+                 va="center", ha="center", fontsize=8.3, color="white", fontweight="bold")
+    if b_pct >= 18:
+        ax2.text(h_pct + b_pct / 2, idx, f"{fmt_dec(b_pct, 1)}%\n(med {int(row['median_bots'])})",
+                 va="center", ha="center", fontsize=8.3, color="#1E293B", fontweight="bold")
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-cohorts
+coh_view = mc["cohort_summary"][[
+    "cohort", "matches", "pct_matches", "stubs_lt_120s",
+    "median_length_sec", "median_humans", "median_bots", "bot_share_pct", "median_storm_phases"
+]].rename(columns={
+    "cohort": "Kohorsz",
+    "matches": "Meccsek",
+    "pct_matches": "Arány (%)",
+    "stubs_lt_120s": "Csonka (<120s)",
+    "median_length_sec": "Medián hossz (s)",
+    "median_humans": "Medián humán",
+    "median_bots": "Medián bot",
+    "bot_share_pct": "Bot arány (%)",
+    "median_storm_phases": "Medián viharfázis",
+})
+show_md_table(coh_view)
+```
+
+**Két fontos szűrési szabály azonnal látszik a számokból:**
+
+1. **A `Creative/UEFN` (`2` meccs) nem Battle Royale:** Ezekben `playlist IS NULL`, csak 1 humán játékos van, 0 bot, és 0 viharfázis. Minden BR-modellből az első sorban ki kell zárni (`playlist IS NOT NULL`).
+2. **A `96` BR meccsből `2` csonka meccs (`< 120 s`):**
+   - `UnsavedReplay-2026.04.27-20.13.39` (`ZeroBuild_Standard_Duo`): mindössze **`11,3` másodperc** hosszú, `owner_placement` üres (`NULL`), `0` fight, `0` viharfázis és csak `11` pozícióminta van benne (gyakorlatilag meccsindítás utáni kilépés/szakadás).
+   - `UnsavedReplay-2026.02.15-20.19.15` (`ZeroBuild_Ranked_Duo`): **`116,46` másodperc** (`15.` helyezés, korai kiesés `0` bottal a Ranked lobbyban).
+   - A maradék **`{python} int(len_ge120["matches"])` teljes értékű BR meccs** medián hossza **`{python} fmt_dec(len_ge120["median_length_sec"] / 60, 1)` perc** (`{python} fmt_dec(len_ge120["median_length_sec"], 1)` s), a 90. percentilis eléri a `{python} fmt_dec(len_ge120["p90_length_sec"] / 60, 1)` percet (`{python} fmt_dec(len_ge120["max_length_sec"] / 60, 1)` perc maximum mellett).
+3. **Fontos műfaji különbség:** A **Standard Duo és Trio** (`68` meccs, az állomány `70,8%`-a a BR-ek között) közel 18–19 perces meccsekből áll (~81% bottal, ~22–24 humánnal). Ezzel szemben a **Reload (`20` meccs)** sokkal rövidebb (medián 4–5 perc) és kisebb lobbyjú (`6–11` humán), míg a **Ranked Duo (`4` meccs)** sokkal alacsonyabb bot-arányú (`33,3%`).
+
+### Mit jelent ez a gyakorlatban?
+
+Ne kezeljük egy kalap alatt a 4 perces Reloadot a 19 perces Standard BR-rel! A játékmód-csoport (`Standard BR`, `Reload`, `Ranked`, `OG`) külön változóként vagy szűrési feltételként kötelező minden túlélési és tempó-elemzésben.
+
+---
+
+## Humánok, Botok és Ismétlődő Játékosok {#sec-players}
+
+### Mit vizsgáltunk és hogyan?
+
+Megnéztük, hány egyedi játékossal találkozunk a `96` BR meccsen (`epic_id` alapján), milyen gyakran bukkannak fel újra ugyanazok a humán játékosok vagy botok, és hogyan alakul a replay tulajdonosának (`Admex666`) helyezés-eloszlása.
+
+### Mi jött ki?
+
+A `96` BR meccsen összesen **`9 166` játékos-meccs sor** szerepel: **`1 880` humán** és **`7 286` bot** sor.
+
+- A humán sorokban **`{python} fmt_int(rp["distinct_human_epic_ids"])` egyedi `epic_id`** található (plusz `18` sorban `NULL` az `epic_id`, összesen `1 641` egyedi `player_uid`).
+- A botoknál egészen más a helyzet: a `7 286` bot sorból csak `3 551`-nek van `epic_id`-ja (`1 327` egyedi azonosító, amelyek **77,3%-a 2 vagy több meccsben is felbukkan**, mert az Epic újrahasznosítja a bot-profilokat!), míg **`3 735` bot sornál `epic_id IS NULL`** — ezért botokat **soha nem szabad `epic_id` alapján számolni**, csak a `player_uid` és az `is_bot` jelző alapján!
+
+```{python}
+#| label: fig-repeat-and-placement
+#| fig-cap: "Balra: a humán játékosok ismétlődési mintázata (a mezőny 99%-a egyszeri ellenfél, a magcsapat 3 főből áll). Jobbra: Admex666 helyezés-eloszlása a 96 BR meccsen."
+
+hfreq = rp["human_frequency_dist"].copy()
+pbuck = mc["placement_buckets"].copy()
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.2))
+
+# Bal panel: egyedi humánok vs humán-meccs sorok aránya bucketenként
+x = np.arange(len(hfreq))
+w = 0.36
+b1 = ax1.bar(x - w/2, hfreq["pct_humans"], width=w, color="#3B82F6", label="Egyedi humánok aránya (%)")
+b2 = ax1.bar(x + w/2, hfreq["pct_rows"], width=w, color="#F97316", label="Összes humán sor aránya (%)")
+
+ax1.set_xticks(x)
+ax1.set_xticklabels(["1 meccs\n(egyszeri)", "2 meccs", "3–5 meccs", "6+ meccs\n(magcsapat)"])
+ax1.set_ylabel("Arány (%)")
+ax1.set_ylim(0, 115)
+ax1.yaxis.set_major_formatter(mtick.PercentFormatter())
+ax1.set_title("Humán játékosok ismétlődése (96 BR)")
+ax1.legend(loc="upper right", frameon=True, facecolor="white")
+ax1.grid(axis="x", visible=False)
+
+for bar, cnt in zip(b1, hfreq["distinct_humans"]):
+    ax1.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 1.5,
+             f"{fmt_dec(bar.get_height(), 1)}%\n({fmt_int(cnt)} fő)",
+             ha="center", va="bottom", fontsize=8.3, color="#1E3A8A")
+for bar, cnt in zip(b2, hfreq["player_match_rows"]):
+    ax1.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 1.5,
+             f"{fmt_dec(bar.get_height(), 1)}%\n({fmt_int(cnt)} sor)",
+             ha="center", va="bottom", fontsize=8.3, color="#9A3412")
+
+# Jobb panel: Owner helyezés-eloszlás
+p_labels = ["Win (#1)", "Top 5\n(2–5.)", "6–15.", "16+.", "Hiányzó\n(NULL)"]
+p_colors = ["#10B981", "#3B82F6", "#F59E0B", "#EF4444", "#94A3B8"]
+px = np.arange(len(pbuck))
+pbars = ax2.bar(px, pbuck["matches"], color=p_colors, width=0.58)
+ax2.set_xticks(px)
+ax2.set_xticklabels(p_labels)
+ax2.set_ylabel("Meccsek száma (db)")
+ax2.set_ylim(0, pbuck["matches"].max() * 1.24)
+ax2.set_title("Admex666 helyezései a 96 BR meccsen")
+ax2.grid(axis="x", visible=False)
+
+for bar, (_, row) in zip(pbars, pbuck.iterrows()):
+    med_min = (row["median_length_sec"] or 0) / 60.0
+    ax2.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.8,
+             f"{int(row['matches'])} meccs\n({fmt_dec(row['pct_matches'], 1)}%)\nmed {fmt_dec(med_min, 1)} p",
+             ha="center", va="bottom", fontsize=8.5, color="#1E293B")
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-top-humans
+top5_view = rp["top_15_humans"].head(6)[[
+    "name", "matches_played", "avg_placement", "total_kills",
+    "owner_matches", "teammate_matches", "opponent_matches"
+]].rename(columns={
+    "name": "Játékosnév",
+    "matches_played": "Meccsek",
+    "avg_placement": "Átlag helyezés",
+    "total_kills": "Össz. kill",
+    "owner_matches": "Owner",
+    "teammate_matches": "Csapattárs",
+    "opponent_matches": "Ellenfél",
+})
+show_md_table(top5_view)
+```
+
+### Mit jelent ez a gyakorlatban?
+
+1. **A „Top 3” az a saját fix squadod/duód:** `Admex666` (`96/96` meccs, `404` kill), `ClearestShoe328` (`96/96` meccs, `220` kill) és `FiredSkate26463 / noskillz_petii` (`37` meccs, `110` kill) teszik ki a **`6+` meccses** csoportot — mindössze `3` játékos (`0,18%`), mégis az összes humán meccs-szereplés **`12,30%`-át** (`229` sor) ők adják.
+2. **Az ellenfelek 99%-a „egyszer látható”:** `1 607` humán ellenfél csak 1 meccsben szerepel, és csak `13` véletlen ellenfél tűnt fel 2 meccsben. **Következmény:** egyéni ellenfél-profilozásra („ki ellen hogyan játsszunk”) ez a minta nem alkalmas — ellenfélből **csapaton kívüli általános mintákat** tanulhatunk, egyéni fejlődési/taktikai elemzést viszont **`Admex666`, `ClearestShoe328` és `FiredSkate26463` játékán** érdemes végezni.
+3. **Magas győzelmi és Top 5 arány:** A 96 BR meccsből **`41` Win (`42,7%`)** és **`41` Top 5 (`42,7%`)** — vagyis a meccsek **`85,4%`-a** végjátékig tartott. Ez szuper hír a késő-meccses (endgame) tanuláshoz, de figyelni kell rá, mert korai kiesésből (`6+` helyezés) csak `13` meccsünk van.
+
+---
+
+## Hálózati Relevanciabuborék és Pályafolytonosság {#sec-relevancy}
+
+### Mit vizsgáltunk és hogyan?
+
+Fortnite-ban a szerver nem küldi el neked a pálya másik végén futó 90 játékos minden másodperces koordinátáját. Csak azokat a játékosokat látod részletesen, akik a **hálózati relevanciabuborékodon** (jellemzően ~300–500 méteres körzeteden) belül vannak.
+
+Megmértük, hogy a `96` BR meccsben (és szűrve a `94` nem-csonka meccsben) a négy szerepkörnél (`Owner`, `Teammate`, `Enemy Human`, `Bot`) hány százaléknak van legalább `1`, `30`, `120` vagy `300` pozíciómintája, illetve **milyen hosszú a leghosszabb szakadásmentes (`dt <= 5 s`) útvonalszakasz**.
+
+### Mi jött ki?
+
+```{python}
+#| label: fig-relevancy
+#| fig-cap: "Hálózati relevanciabuborék hatása szerepkörönként (96 BR meccs): balra a pozícióminta-küszöbök teljesülése, jobbra a leghosszabb folytonos (<=5 mp szünetű) útvonalszakaszok hossza."
+
+rel = rc["by_role_all_br"].copy()
+role_hu = {
+    "Owner": "Owner (Te)",
+    "Teammate": "Csapattárs",
+    "Enemy Human": "Ellenfél humán",
+    "Bot": "AI Bot",
+}
+rel["role_hu"] = rel["role"].map(role_hu)
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.2))
+
+# Bal panel: lefedettségi küszöbök
+thresholds = [
+    ("pct_ge_1_pos", ">= 1 minta", "#1D4ED8"),
+    ("pct_ge_30_pos", ">= 30 minta (~0,5 p)", "#3B82F6"),
+    ("pct_ge_120_pos", ">= 120 minta (~2 p)", "#60A5FA"),
+    ("pct_ge_300_pos", ">= 300 minta (~5 p)", "#93C5FD"),
+]
+x = np.arange(len(rel))
+w = 0.19
+for i, (col, lbl, clr) in enumerate(thresholds):
+    offset = (i - 1.5) * w
+    bars = ax1.bar(x + offset, rel[col], width=w, color=clr, label=lbl)
+    for bar in bars:
+        h = bar.get_height()
+        if h >= 3:
+            ax1.text(bar.get_x() + bar.get_width()/2, h + 1.2, f"{h:.0f}%",
+                     ha="center", va="bottom", fontsize=7.5, color="#1E293B")
+
+ax1.set_xticks(x)
+ax1.set_xticklabels(rel["role_hu"])
+ax1.set_ylabel("Játékosok aránya (%)")
+ax1.set_ylim(0, 114)
+ax1.yaxis.set_major_formatter(mtick.PercentFormatter())
+ax1.set_title("Pozíció-lefedettség szerepkörönként")
+ax1.legend(loc="upper right", frameon=True, facecolor="white", fontsize=8.5)
+ax1.grid(axis="x", visible=False)
+
+# Jobb panel: leghosszabb folytonos szakasz (median vs p90)
+y = np.arange(len(rel))[::-1]
+h_bar = 0.34
+b_med = ax2.barh(y + h_bar/2, rel["median_longest_seg_s"], height=h_bar, color="#0D9488", label="Medián leghosszabb szakasz (s)")
+b_p90 = ax2.barh(y - h_bar/2, rel["p90_longest_seg_s"], height=h_bar, color="#F59E0B", label="90. percentilis / P90 (s)")
+
+ax2.set_yticks(y)
+ax2.set_yticklabels(rel["role_hu"])
+ax2.set_xlabel("Szakadásmentes időtartam (másodperc, dt <= 5 s)")
+ax2.set_xlim(0, rel["p90_longest_seg_s"].max() * 1.22)
+ax2.set_title("Leghosszabb folytonos pálya szerepkörönként")
+ax2.legend(loc="lower right", frameon=True, facecolor="white", fontsize=8.5)
+ax2.grid(axis="y", visible=False)
+
+for bar in b_med:
+    val = bar.get_width()
+    ax2.text(val + 6, bar.get_y() + bar.get_height()/2, f"{fmt_dec(val, 1)} s",
+             va="center", ha="left", fontsize=8.5, color="#0F766E", fontweight="bold")
+for bar in b_p90:
+    val = bar.get_width()
+    ax2.text(val + 6, bar.get_y() + bar.get_height()/2, f"{fmt_dec(val, 1)} s",
+             va="center", ha="left", fontsize=8.5, color="#B45309")
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-relevancy
+rel_view = rc["by_role"][[
+    "scope", "role", "total_players", "pct_ge_1_pos", "pct_ge_120_pos", "pct_ge_300_pos",
+    "median_pos_samples_all", "median_cov_ratio_with_pos", "break_rate_pct",
+    "median_longest_seg_s", "p90_longest_seg_s"
+]].rename(columns={
+    "scope": "Minta",
+    "role": "Szerepkör",
+    "total_players": "Fő",
+    "pct_ge_1_pos": ">=1 (%)",
+    "pct_ge_120_pos": ">=120 (%)",
+    "pct_ge_300_pos": ">=300 (%)",
+    "median_pos_samples_all": "Med. minta",
+    "median_cov_ratio_with_pos": "Med. időfedés",
+    "break_rate_pct": "Szakadás (>5s) %",
+    "median_longest_seg_s": "Med. egybefüggő (s)",
+    "p90_longest_seg_s": "P90 egybefüggő (s)",
+})
+show_md_table(rel_view)
+```
+
+### Mit jelent ez a gyakorlatban?
+
+- **Az Owner és a Csapattárs szinte végig megvan:** A túlélési idő (`time_alive`) **`99,6%`-át** (`Owner`) és **`98,7%`-át** (`Teammate`) lefedik a pozícióminták, és a leghosszabb egybefüggő szakasz mediánja **4 perc felett van** (`{python} fmt_dec(owner_row_all["median_longest_seg_s"], 1)` s illetve `{python} fmt_dec(mate_row_all["median_longest_seg_s"], 1)` s). A 94 nem-csonka (`>=120s`) meccsen `100%`-uknál van legalább 30 minta.
+- **Az ellenfél humánok „be- és kiúsznak” a képből:** Az `1 644` ellenfél humán **`{python} fmt_dec(100 - enemy_row_all["pct_ge_1_pos"], 1)`%-át (`330` fő)** sosem látta közelről a kliensed (`0` pozícióminta). Akikről van adat, azoknál is a medián leghosszabb folyamatos pálya csak **`{python} fmt_dec(enemy_row_all["median_longest_seg_s"], 1)` másodperc** (kb. 1 percnyi közeli mozgás), mielőtt eltűnnek a buborékból vagy kiesnek.
+- **A botok csak villanásokra látszanak:** A `7 286` bot feléről (`47,9%`) egyetlen pozíció sincs, a másik feléről is csak medián **`9` minta** és **`{python} fmt_dec(bot_row_all["median_longest_seg_s"], 1)` másodperces** szakasz.
+- **Miért fontos a szakadások (`dt > 5s`) kezelése?** Még az Ownernél és a csapattársnál is az esetek `81–87%`-ában van legalább egy 5 mp-nél hosszabb szünet (például újratöltés/reboot, járműváltás vagy szerver-szinkronizációs szünet miatt). **Soha ne húzzunk egyenes vonalat és ne számoljunk sebességet két olyan pozíciópont között, amelyek közt `dt > 5 s` a szünet** — előbb bontsuk az útvonalakat folyamatos szakaszokra!
+
+---
+
+## Rejtett Adatcsapdák: Amik Tönkreteszik a Rosszul Megírt Elemzést {#sec-traps}
+
+Ez a fejezet az audit legfontosabb tanulságait gyűjti össze: **négy konkrét adatcsapdát**, amelyekkel ha nem számolunk, teljesen hamis következtetésre jutunk.
+
+### 1. csapda: Félbeszakadt végadatok (*right-censoring*)
+
+A statisztikában *right-censoring*-nak („jobbról cenzoráltnak”) hívjuk azt a jelenséget, amikor egy játékos sorsát egy bizonyos időpontig követjük, majd **megszakad a mérés, mielőtt az esemény megtörtént volna**. Fortnite-ban ez pontosan akkor történik, amikor **a te csapatod hamarabb kiesik, te kilépsz a meccsből, és leáll a replay felvétele** — így az akkor még életben lévő ellenfelek végleges helyezése (`placement = NULL`) és halálideje (`death_time = NULL`) ismeretlen marad!
+
+```{python}
+#| label: tbl-censoring
+cens_view = cs["by_outcome_all_br"][[
+    "match_outcome_group", "matches", "enemy_humans",
+    "placement_is_null_pct", "death_time_is_null_pct", "censored_any_pct"
+]].rename(columns={
+    "match_outcome_group": "Saját meccseredmény",
+    "matches": "Meccsek",
+    "enemy_humans": "Ellenfél humánok",
+    "placement_is_null_pct": "Hiányzó helyezés (%)",
+    "death_time_is_null_pct": "Hiányzó halálidő (%)",
+    "censored_any_pct": "Valamelyik hiányzik (%)",
+})
+show_md_table(cens_view)
+```
+
+### 2. csapda: Bot-torzítás a harcokban (`fights`, `damage_events`, `killfeed`)
+
+Ha valaki szűrés nélkül kiszámolja a játékosok átlagos győzelmi arányát a `fights` táblából, sokkoló számokat kap — de csak azért, mert a **`Human vs Bot` harcokban az emberi játékosok gyakorlatilag verhetetlenek**:
+
+- **`Human vs Bot` (`{python} fmt_int(hvb_fights["total_rows"])` harc):** **`{python} fmt_int(hvb_fights["won"])` humán győzelem vs. mindössze `{python} fmt_int(hvb_fights["lost"])` humán vereség** (`{python} fmt_int(hvb_fights["open_cnt"])` lezáratlan `Open` csata)! A botok által okozott átlagos sebzés ezekben a harcokban **`0,0`**, és a `damage_events` táblában **`0` darab bot által okozott találat** szerepel (a parser a bot-sebzéseket nem így rögzíti).
+- **`Human vs Human` (`{python} fmt_int(hvh_fights["total_rows"])` harc):** Itt viszont tökéletesen kiegyensúlyozott a valóság: **`{python} fmt_int(hvh_fights["won"])` győzelem és `{python} fmt_int(hvh_fights["lost"])` vereség**, `{python} fmt_dec(178.7, 1)` átlagos kiosztott sebzéssel a győztes oldalon.
+- A **`killfeed` eliminációk** felét (`50,44%`, `4 929` db) szintén botok ellen szerezték a humánok (vagy környezeti hatás ölte meg a botot). Ha a környezeti / ismeretlen gyilkost (`killer_uid IS NULL`, pl. vihar vagy zuhanás) különválasztjuk, a valódi **`Human -> Human` kivégzés csak `804` eset (`8,23%`)**, míg a **`Bot -> Human` csak `25` eset (`0,26%`)** a teljes 96 BR állományban!
+
+```{python}
+#| label: fig-traps
+#| fig-cap: "A két legnagyobb adatcsapda vizuálisan (96 BR): balra az ellenfél humánok cenzorálási aránya győzelem vs. vereség esetén; jobbra a fightok kimenetele Humán vs. Humán és Humán vs. Bot bontásban."
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.2))
+
+# Bal panel: Cenzorálás Win vs Non-Win
+cats = ["Hiányzó helyezés\n(placement NULL)", "Hiányzó halálidő\n(death_time NULL)", "Bármilyen cenzorálás\n(helyezés VAGY halálidő)"]
+win_vals = [
+    float(cens_win["placement_is_null_pct"]),
+    float(cens_win["death_time_is_null_pct"]),
+    float(cens_win["censored_any_pct"]),
+]
+nonwin_vals = [
+    float(cens_nonwin["placement_is_null_pct"]),
+    float(cens_nonwin["death_time_is_null_pct"]),
+    float(cens_nonwin["censored_any_pct"]),
+]
+
+x = np.arange(len(cats))
+w = 0.35
+bw = ax1.bar(x - w/2, win_vals, width=w, color="#10B981", label=f"Win (#1) — {int(cens_win['matches'])} meccs")
+bn = ax1.bar(x + w/2, nonwin_vals, width=w, color="#EF4444", label=f"Non-Win (> #1) — {int(cens_nonwin['matches'])} meccs")
+
+ax1.set_xticks(x)
+ax1.set_xticklabels(cats, fontsize=9.2)
+ax1.set_ylabel("Érintett ellenfél humánok (%)")
+ax1.set_ylim(0, 52)
+ax1.yaxis.set_major_formatter(mtick.PercentFormatter())
+ax1.set_title("1. csapda: Ellenfelek hiányzó végadatai (Cenzorálás)")
+ax1.legend(loc="upper left", frameon=True, facecolor="white")
+ax1.grid(axis="x", visible=False)
+
+for bar in bw:
+    h = bar.get_height()
+    ax1.text(bar.get_x() + bar.get_width()/2, h + 1.0, f"{fmt_dec(h, 1)}%",
+             ha="center", va="bottom", fontsize=9, color="#065F46", fontweight="bold")
+for bar in bn:
+    h = bar.get_height()
+    ax1.text(bar.get_x() + bar.get_width()/2, h + 1.0, f"{fmt_dec(h, 1)}%",
+             ha="center", va="bottom", fontsize=9, color="#991B1B", fontweight="bold")
+
+# Jobb panel: Fight kimenetelek (Human vs Human vs Human vs Bot)
+pair_labels = ["Human vs Human\n(n = 4 598)", "Human vs Bot\n(n = 1 002)"]
+won_vals = [int(hvh_fights["won"]), int(hvb_fights["won"])]
+lost_vals = [int(hvh_fights["lost"]), int(hvb_fights["lost"])]
+open_vals = [int(hvh_fights["open_cnt"]), int(hvb_fights["open_cnt"])]
+
+x2 = np.arange(len(pair_labels))
+w2 = 0.24
+b_won = ax2.bar(x2 - w2, won_vals, width=w2, color="#10B981", label="Won (Győzött)")
+b_lost = ax2.bar(x2, lost_vals, width=w2, color="#EF4444", label="Lost (Vesztett)")
+b_open = ax2.bar(x2 + w2, open_vals, width=w2, color="#94A3B8", label="Open (Lezáratlan)")
+
+ax2.set_xticks(x2)
+ax2.set_xticklabels(pair_labels, fontsize=10)
+ax2.set_ylabel("Fight rekordok száma (db)")
+ax2.set_ylim(0, max(open_vals) * 1.18)
+ax2.set_title("2. csapda: Bot-torzítás a fightokban (626 vs. 2!)")
+ax2.legend(loc="upper right", frameon=True, facecolor="white")
+ax2.grid(axis="x", visible=False)
+
+for bars_grp in (b_won, b_lost, b_open):
+    for bar in bars_grp:
+        h = bar.get_height()
+        ax2.text(bar.get_x() + bar.get_width()/2, h + 40, fmt_int(h),
+                 ha="center", va="bottom", fontsize=9, fontweight="bold", color="#1E293B")
+
+ax2.annotate(
+    "Csak 2 humán vereség\n626 győzelem mellett!",
+    xy=(1, 145),
+    xytext=(0.98, 1280),
+    ha="center",
+    arrowprops=dict(arrowstyle="->", color="#B91C1C", lw=1.6),
+    fontsize=9,
+    fontweight="bold",
+    color="#991B1B",
+    bbox=dict(boxstyle="round,pad=0.35", facecolor="#FEF2F2", edgecolor="#FCA5A5"),
+)
+
+plt.tight_layout()
+plt.show()
+```
+
+**Egy extra csavar a túlélési adatokban: az újraélesztések (`reboot`)!**
+A `players` táblában a `reboot_counter` mező mind a 96 BR meccsen **`0`** (a parser ezt a mezőt jelenleg nem tölti fel), viszont a `got_rebooted > 0` és a `deaths > 1` gyönyörűen működik:
+- **Standard BR-ben (`68` meccs):** a humánok **`14,17%`-a (`218` fő)** kapott rebootot, `12,94%` pedig többször halt meg (`max_deaths = 3`).
+- **Reloadban (`20` meccs):** a `got_rebooted > 0` **`7,75%`**, míg a **SourSpawn módban** akár **`6` halálig** is elmennek a játékosok (`64,52%`-uk többször halt meg!). Tehát egy játékos nem feltétlenül az első halálával esik ki végleg!
+
+### 3. csapda: Bemelegítő sziget (`pre-match`), busz-ugrás és sebességugrások
+
+A `398 060` BR pozíciómintából két nagyon fontos szűrési szabály derült ki:
+
+- **Pre-match (bemelegítő sziget):** `32` meccsben van **`{python} fmt_int(pre_sky["pos_before_mst"])` pozíciósor (`{python} fmt_dec(pre_sky["pct_before_mst_of_mst_matches"], 2)`%)** még a meccs indulása (`match_start_time`) előttről — plusz a `damage_events` táblában **`142` darab bemelegítő sebzés** (`is_pre_match = True`). Emellett **`{python} mst_null_br` BR meccsben** (`{python} fmt_int(pre_sky["pos_in_matches_null_mst"])` pozíciósor; a `{python} mst_null_creative` Creative munkamenettel együtt összesen `{python} mst_null_all` meccsben) a `match_start_time` értéke `NULL`, és amikor ez `NULL`, a parser saját megtett távolság mezője (`distance_traveled_parser_m`) **`0.0`-n marad** — ezért kötelező a pozíciókból számolt `distance_traveled_2d_m`-t használni!
+- **Busz-ugrás és ejtőernyőzés:** A pozícióminták **`{python} fmt_dec(pre_sky["pct_skydiving_from_bus"], 2)`%-a (`{python} fmt_int(pre_sky["skydiving_from_bus_rows"])` sor)** `SkydivingFromBus` fázisban készült (amikor a sebesség akár **`{python} fmt_dec(pre_sky["max_speed_ms"], 1)` m/s** is lehet). Gyalogos mozgási statisztikákból ezeket le kell szűrni (`NOT is_skydiving` / `NOT is_gliding`).
+- **Hirtelen koordináta-ugrások (`> 100 m/s` lépések):** A `392 716` egymást követő pozíciólépésből mindössze **`{python} fmt_int(spikes["step_2d_gt_100_ms"])` esetben (`{python} fmt_dec(spikes["pct_step_2d_gt_100_ms"], 3)`%)** láttunk `100 m/s` feletti 2D sebességet — és ezek **`88,3%`-a (`324` eset)** pont olyan **`dt > 5 s` szakadáson átívelő ugrás** (például reboot vagy relevanciából való ki-be lépés után), míg valódi folyamatos szakaszon belül (`dt <= 5 s`) csak **`43` eset** fordult elő (pl. gyors portál/launch pad/jármű).
+
+### 4. csapda: A `killfeed.t` időeltolódása és a `cm` vs `m` mértékegység
+
+A korábbi adatfeldolgozási ellenőrzésekkel együtt két technikai buktatóra is figyelni kell az idő- és távolság-összekapcsolásoknál:
+
+1. **Két különböző óra van az adatbázisban:** A `positions.t`, `damage_events.t`, `fights.start_t` és a `players.death_time` **replay-időt** használnak (a felvétel eleje `t = 0`). Ezzel szemben a `killfeed.t` a **szerver világidejét** (`ReplicatedWorldTimeSecondsDouble`) tárolja, ami meccsenként el van tolva a replay elejéhez képest! **Szabály:** Ha egy haláleset helyét pozícióhoz akarod kötni, a `players.death_time`-ot használd, vagy előbb számold ki meccsenként az időeltolást a `killfeed.t` és a `death_time` között — ne illessz rájuk közvetlenül `ABS(positions.t - killfeed.t)` alapján!
+2. **Centiméter vs. méter:** Az Unreal Engine minden koordinátát (`x, y, z`) és viharzóna-sugarat **centiméterben (`cm`)** ad meg, míg a pipeline a `killfeed.distance_m` mezőt már `100`-zal osztva, **méterben (`m`)** tárolja. Távolságszámításnál mindig figyelj a `/ 100.0` váltásra!
+
+---
+
+## Viharzónák és Fegyveradatok {#sec-storm-weapons}
+
+### Mit vizsgáltunk és hogyan?
+
+Megnéztük, hány viharfázis (`storm_phases`) rögzült a `96` BR meccsben, a humán játékosok pozícióinak hány százaléka esik bele az első és az utolsó viharfázis közötti időablakba, illetve milyen lefedettséggel és pontossággal jelennek meg a fegyverek a `weapon_stats` táblában.
+
+### Mi jött ki?
+
+```{python}
+#| label: fig-storm-weapons
+#| fig-cap: "Balra: a 96 BR meccs megoszlása a rögzített viharfázisok száma szerint. Jobbra: a 10 leggyakrabban használt humán fegyvertípus (weapon_class) a leadott lövések száma és a találati pontosság (%) alapján."
+
+sb = ps["storm_phase_buckets"].copy()
+wc = ps["top_10_weapon_classes"].copy()
+
+def clean_weapon_name(s: str) -> str:
+    s = s.removeprefix("B_")
+    for suf in ("_Athena_Weap_C", "_Athena_HS_C", "_Athena_C", "_C"):
+        if s.endswith(suf):
+            s = s[: -len(suf)]
+            break
+    return s.replace("_", " ")
+
+wc["short_name"] = wc["weapon_class"].map(clean_weapon_name)
+wc_plot = wc.iloc[::-1].reset_index(drop=True)
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 5.4), gridspec_kw={"width_ratios": [1.0, 1.35]})
+
+# Bal panel: Viharfázis bucketek
+sx = np.arange(len(sb))
+scolors = ["#94A3B8", "#60A5FA", "#3B82F6", "#1D4ED8"]
+sbars = ax1.bar(sx, sb["matches"], color=scolors, width=0.55)
+ax1.set_xticks(sx)
+ax1.set_xticklabels([f"{b} fázis" for b in sb["storm_phase_bucket"]])
+ax1.set_ylabel("BR meccsek száma (db)")
+ax1.set_ylim(0, sb["matches"].max() * 1.24)
+ax1.set_title("Viharfázisok száma a 96 BR meccsben")
+ax1.grid(axis="x", visible=False)
+
+for bar, (_, row) in zip(sbars, sb.iterrows()):
+    med_min = (row["median_length_sec"] or 0) / 60.0
+    ax1.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.9,
+             f"{int(row['matches'])} meccs\n({fmt_dec(row['pct_matches'], 1)}%)\nmed {fmt_dec(med_min, 1)} p",
+             ha="center", va="bottom", fontsize=8.5, color="#1E293B")
+
+from matplotlib.patches import Patch
+
+# Jobb panel: Top 10 fegyvertípus (lövésszám + pontosság színezéssel / felirattal)
+wy = np.arange(len(wc_plot))
+bar_colors = ["#0EA5E9" if acc < 25 else "#10B981" for acc in wc_plot["accuracy_pct"]]
+wbars = ax2.barh(wy, wc_plot["shots_fired"], color=bar_colors, height=0.62)
+ax2.set_yticks(wy)
+ax2.set_yticklabels(wc_plot["short_name"], fontsize=9)
+ax2.set_xlabel("Humán játékosok által leadott lövések (db)")
+ax2.set_xlim(0, wc_plot["shots_fired"].max() * 1.35)
+ax2.set_title("Top 10 fegyvertípus (lövésszám és pontosság)")
+ax2.grid(axis="y", visible=False)
+ax2.legend(
+    handles=[
+        Patch(facecolor="#0EA5E9", label="Pontosság < 25% (AR / SMG / DMR)"),
+        Patch(facecolor="#10B981", label="Pontosság ≥ 25% (Shotgun / AutoAim)"),
+    ],
+    loc="lower right",
+    frameon=True,
+    facecolor="white",
+    fontsize=8.5,
+)
+
+for bar, (_, row) in zip(wbars, wc_plot.iterrows()):
+    ax2.text(bar.get_width() + 180, bar.get_y() + bar.get_height()/2,
+             f"{fmt_int(row['shots_fired'])} lövés | {fmt_dec(row['accuracy_pct'], 1)}% acc",
+             va="center", ha="left", fontsize=8.5, color="#1E293B")
+
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| label: tbl-weapons
+wc_view = ps["top_10_weapon_classes"][[
+    "weapon_class", "shots_fired", "hits", "accuracy_pct", "distinct_items", "matches"
+]].rename(columns={
+    "weapon_class": "Fegyverosztály (nyers)",
+    "shots_fired": "Lövések",
+    "hits": "Találatok",
+    "accuracy_pct": "Pontosság (%)",
+    "distinct_items": "Variánsok",
+    "matches": "Meccsek",
+})
+show_md_table(wc_view)
+```
+
+### Mit jelent ez a gyakorlatban?
+
+1. **A viharzóna-adatok megbízhatóak a rotációs elemzésekhez:** A meccsek **`82,3%`-ában** (`4–6` vagy `7+` fázis) legalább 4 zónaszűkülés rögzült, és a **`280 893` humán pozícióminta `{python} fmt_dec(storm_cov["pct_within_storm_window"], 2)`%-a (`{python} fmt_int(storm_cov["within_storm_window_count"])` sor)** pontosan az első és utolsó rögzített viharfázis időablakába esik. A fennmaradó minták főleg az első kör előtti lootolásból (`{python} fmt_int(storm_cov["before_first_storm_count"])` sor) és az utolsó zóna utáni végső harcból (`{python} fmt_int(storm_cov["after_last_storm_count"])` sor) származnak.
+2. **A fegyverstatisztikák csak a közelben lévő humánokra érvényesek:** Az `1 880` humánból **`{python} fmt_int(ws_cov["humans_ws_shots_gt0"])` játékosnál (`{python} fmt_dec(ws_cov["pct_ws_shots_gt0"], 1)`%)** vannak rögzített lövések a `weapon_stats` táblában (összesen `{python} fmt_int(ws_cov["total_human_ws_shots"])` lövés, `{python} fmt_int(ws_cov["total_human_ws_hits"])` találat, **`{python} fmt_dec(ws_cov["overall_human_acc_pct"], 2)`%** átlagos pontosság). A maradék `39,5%` azért `0` lövéses, mert korán estek ki a relevanciabuborékodon kívül!
+3. **Jól látható a fegyverprofil:** A gépkarabélyok (`Assault Paprika Heavy`, `MoonFlax CombatAR`) viszik a legtöbb lövést (`15–19%` körüli pontossággal), míg a közeli sörétes (`Shotgun Auto Dual DragonCart`: **`47,64%`**) és az automata célzású puska (`AutoAim Rifle`: **`43,01%`**) sokkal magasabb találati rátát hoz — de a `weapon_stats` pontosságát mindig csak az adott fegyverkategórián belül szabad összehasonlítani!
+
+---
+
+## Következtetés: Modellépítési Sorrend és Teendőlista {#sec-conclusion}
+
+Az audit minden száma azt mutatja, hogy az adatbázis **tiszta, erős alap**, de nem mindegy, melyik kérdésre melyik részét használjuk fel. Az alábbi sorrendben érdemes elindulni:
+
+### Javasolt modellépítési és elemzési sorrend
+
+1. **1. lépés — Saját és csapattársi teljesítmény & taktikai rotáció (Legmagasabb adatminőség):**
+   - **Miért első?** Az `Owner` (`Admex666`) és a csapattársak (`ClearestShoe328`, `FiredSkate26463`) szinte 100%-ban követve vannak (`99,6%` és `98,7%` időlefedettség, `0%` cenzorálás).
+   - **Mit építsünk itt?** Viharzóna-rotációs modellek (mennyire korán mozdulunk a safe zone felé, milyen pozícióból nyerünk több `Win #1` kört), `health_timeline` + `fights` alapú harci hatékonyság, illetve fegyverválasztás és pontossági profilok.
+2. **2. lépés — Tisztított `Human vs. Human` harci minőség-modell:**
+   - **Miért második?** A `4 598` humán-humán fight teljesen szimmetrikus (`938` győzelem, `936` vereség), viszont a `bot`-harcok és a `Open` (lezáratlan) összecsapások kiszűrése nélkül értelmetlenek a számok.
+   - **Mit építsünk itt?** Első találat előnye (`first_hit_dealt_t` hatása a győzelemre), Time-To-Kill (`time_to_kill`), sebzéshatékonyság és szétválasztott fegyvertípus-összehasonlítások.
+3. **3. lépés — Lobby-szintű túlélési / helyezés-elemzés (Csak túlélés-analízis jellegű cenzorálás-kezeléssel!):**
+   - **Miért utolsó?** Az ellenfél humánok `42,1%`-a cenzorált a vereség-meccseken, ráadásul a saját meccseink `85,4%`-a Top 5-ig tart. Ha itt modellt építünk, **kötelező** figyelembe venni, hogy a `placement IS NULL` nem rossz teljesítményt, hanem a felvétel korai végét jelenti!
+
+### Kötelező adattisztítási teendőlista (Minden script és modell elé!)
+
+- [ ] **BR + nem-csonka szűrő:** Minden Battle Royale elemzés elején szűrjük ki a `Creative/UEFN` meccseket (`playlist IS NOT NULL`) és a `120` másodperc alatti csonka meccseket (`length_sec >= 120.0`, azaz a **`94` teljes értékű BR meccs** maradjon).
+- [ ] **Játékmód szerinti bontás:** Válasszuk szét a `Standard BR`-t (`68` meccs), a `Reload`-ot (`20` meccs) és a `Ranked / OG / SourSpawn` meccseket (`8` meccs) — ne átlagoljuk össze a 4 perces és a 19 perces meccseket!
+- [ ] **Bot-szűrés minden harci és statisztikai lekérdezésben:** Tisztán tartsuk külön `is_bot == False` vs `is_bot == True`, és `fights`-nál mindig szűrjünk `NOT player_is_bot AND NOT opponent_is_bot` feltételre, ha valódi játékosok közötti harcot elemzünk. Botokat `player_uid` (és ne `epic_id`) alapján számoljunk.
+- [ ] **Pre-match, busz-ugrás és szünetek vágása:** Vágjuk le a `t < match_start_time` sorokat és a `is_pre_match == True` sebzéseket; gyalogos mozgáshoz zárjuk ki a `SkydivingFromBus` / `is_skydiving` szakaszokat; két pozíciópont közt **`dt > 5.0 s`** esetén kezdjünk új útvonalszakaszt!
+- [ ] **Megtett út és időbázis javítása:** Mozgástávolságnál mindig a `distance_traveled_2d_m`-t használjuk (mert `{python} mst_null_br` BR meccsben — a `{python} mst_null_creative` Creative munkamenettel együtt összesen `{python} mst_null_all` meccsben — a parser mező `0.0`); haláleset-időpontokhoz pedig a `players.death_time`-ot használjuk a `killfeed.t` helyett (vagy igazítsuk ki a szerveridő-eltolást).
+- [ ] **Cenzorált ellenfelek helyes kezelése:** Ha `Non-Win` meccseken vizsgáljuk az ellenfeleket, soha ne kezeljük a `placement IS NULL` vagy `death_time IS NULL` játékosokat `0`-ként vagy kiesettként — jelöljük őket külön cenzoráltként (`NOT is_eliminated`).
