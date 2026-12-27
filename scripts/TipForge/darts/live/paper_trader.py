@@ -8,7 +8,7 @@ from typing import Any
 
 import pandas as pd
 
-from live.evaluator import LIVE_DATA_DIR, EvaluatedMatch, _names_match
+from live.evaluator import LIVE_DATA_DIR, LIVE_ODDS_LOG_PATH, EvaluatedMatch, _names_match
 from live.sofascore_live import SofaScoreLiveClient
 
 PAPER_BETS_PATH: Path = LIVE_DATA_DIR / "paper_bets.csv"
@@ -29,6 +29,7 @@ PAPER_BET_COLUMNS: list[str] = [
     "winner_side",
     "pnl",
     "settled_at",
+    "quality_flag",
 ]
 
 _SOFASCORE_API_BASE = "https://www.sofascore.com/api/v1"
@@ -49,6 +50,57 @@ def _safe_int(val: Any, default: int = 0) -> int:
         return default
 
 
+def _safe_float(val: Any, default: float | None = None) -> float | None:
+    try:
+        out = float(val)
+        return out if pd.notna(out) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _is_explicit_false(val: Any) -> bool:
+    if isinstance(val, bool):
+        return val is False
+    return str(val).strip().lower() == "false"
+
+
+def _is_true_flag(val: Any) -> bool:
+    if isinstance(val, bool):
+        return val is True
+    return str(val).strip().lower() in ("true", "1", "yes")
+
+
+def _ensure_paper_bet_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Ensure all PAPER_BET_COLUMNS exist and quality_flag has no NaNs."""
+    df = df.copy()
+    for col in PAPER_BET_COLUMNS:
+        if col not in df.columns:
+            df[col] = "" if col in ("winner_side", "settled_at", "quality_flag") else pd.NA
+    df = df.assign(
+        quality_flag=df["quality_flag"].where(df["quality_flag"].notna(), "").astype(str)
+    )
+    return df
+
+
+def compute_quality_flag(
+    *,
+    edge: float | None,
+    is_live: bool,
+    total_legs_completed: int = 0,
+    home_prior_known: bool = True,
+    away_prior_known: bool = True,
+) -> str:
+    """Compute pipe-delimited quality anomaly flags for a paper bet."""
+    flags: list[str] = []
+    if (not home_prior_known or not away_prior_known) and (
+        not is_live or total_legs_completed < 2
+    ):
+        flags.append("MISSING_PRIOR")
+    if edge is not None and edge > 0.50:
+        flags.append("SUSPECT_ODDS")
+    return "|".join(flags)
+
+
 def record_paper_bets(
     evaluated: list[EvaluatedMatch],
     min_edge: float,
@@ -60,6 +112,7 @@ def record_paper_bets(
     if path.exists():
         try:
             existing_df = pd.read_csv(path)
+            existing_df = _ensure_paper_bet_columns(existing_df)
         except Exception:
             existing_df = pd.DataFrame(columns=PAPER_BET_COLUMNS)
     else:
@@ -99,6 +152,13 @@ def record_paper_bets(
 
         pick_player = m.home_player if side == "home" else m.away_player
         model_prob = float(m.p_phase_home) if side == "home" else float(1.0 - m.p_phase_home)
+        quality_flag = compute_quality_flag(
+            edge=float(m.best_edge),
+            is_live=bool(m.is_live),
+            total_legs_completed=int(m.total_legs_completed),
+            home_prior_known=bool(m.home_prior_known),
+            away_prior_known=bool(m.away_prior_known),
+        )
 
         new_rows.append(
             {
@@ -117,6 +177,7 @@ def record_paper_bets(
                 "winner_side": "",
                 "pnl": 0.0,
                 "settled_at": "",
+                "quality_flag": quality_flag,
             }
         )
         pending_keys.add(key)
@@ -281,8 +342,98 @@ def settle_pending_bets(
     return settled_count
 
 
+def backfill_quality_flags(
+    paper_path: Path = PAPER_BETS_PATH,
+    log_path: Path = LIVE_ODDS_LOG_PATH,
+) -> int:
+    """Backfill quality_flag on existing paper bets CSV using edge, model_prob, and live_odds_log."""
+    if not paper_path.exists():
+        return 0
+
+    df = pd.read_csv(paper_path)
+    if df.empty:
+        df = _ensure_paper_bet_columns(df)
+        df.to_csv(paper_path, index=False)
+        return 0
+
+    df = _ensure_paper_bet_columns(df)
+
+    prematch_missing_ids: set[int] = set()
+    prematch_missing_players: set[tuple[str, str]] = set()
+    early_live_missing_ids: set[int] = set()
+    early_live_missing_players: set[tuple[str, str]] = set()
+
+    if log_path.exists():
+        try:
+            log_df = pd.read_csv(log_path)
+            if not log_df.empty and (
+                "home_prior_known" in log_df.columns or "away_prior_known" in log_df.columns
+            ):
+                for _, lrow in log_df.iterrows():
+                    missing_prior = _is_explicit_false(lrow.get("home_prior_known")) or _is_explicit_false(
+                        lrow.get("away_prior_known")
+                    )
+                    if not missing_prior:
+                        continue
+                    ev_id = _safe_int(lrow.get("event_id"), 0)
+                    players_key = (_norm_name(lrow.get("home_player")), _norm_name(lrow.get("away_player")))
+                    is_live = _is_true_flag(lrow.get("is_live"))
+                    legs = _safe_int(lrow.get("total_legs_completed"), 0)
+                    if not is_live:
+                        if ev_id > 0:
+                            prematch_missing_ids.add(ev_id)
+                        if all(players_key):
+                            prematch_missing_players.add(players_key)
+                    elif legs < 2:
+                        if ev_id > 0:
+                            early_live_missing_ids.add(ev_id)
+                        if all(players_key):
+                            early_live_missing_players.add(players_key)
+        except Exception:
+            pass
+
+    flagged_count = 0
+    new_flags: list[str] = []
+    for _, row in df.iterrows():
+        flags: list[str] = []
+        is_live_entry = _is_true_flag(row.get("is_live_at_entry"))
+        ev_id = _safe_int(row.get("event_id"), 0)
+        players_key = (_norm_name(row.get("home_player")), _norm_name(row.get("away_player")))
+        model_prob = _safe_float(row.get("model_prob"), None)
+        edge = _safe_float(row.get("edge"), None)
+
+        has_missing_prior = False
+        if not is_live_entry:
+            if (
+                (model_prob is not None and abs(model_prob - 0.50) < 1e-9)
+                or (ev_id > 0 and ev_id in prematch_missing_ids)
+                or (players_key in prematch_missing_players)
+            ):
+                has_missing_prior = True
+        else:
+            if (ev_id > 0 and ev_id in early_live_missing_ids) or (
+                players_key in early_live_missing_players
+            ):
+                has_missing_prior = True
+
+        if has_missing_prior:
+            flags.append("MISSING_PRIOR")
+        if edge is not None and edge > 0.50:
+            flags.append("SUSPECT_ODDS")
+
+        flag_str = "|".join(flags)
+        if flag_str:
+            flagged_count += 1
+        new_flags.append(flag_str)
+
+    df["quality_flag"] = new_flags
+    df.to_csv(paper_path, index=False)
+    return flagged_count
+
+
 def load_paper_bets_summary(
     path: Path = PAPER_BETS_PATH,
+    clean_only: bool = False,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Load paper bets CSV and compute summary statistics."""
     empty_summary: dict[str, Any] = {
@@ -302,8 +453,13 @@ def load_paper_bets_summary(
     except Exception:
         return pd.DataFrame(columns=PAPER_BET_COLUMNS), empty_summary
 
+    df = _ensure_paper_bet_columns(df)
+
+    if clean_only and not df.empty:
+        df = df[df["quality_flag"].astype(str).str.strip() == ""].copy()
+
     if df.empty:
-        return pd.DataFrame(columns=PAPER_BET_COLUMNS), empty_summary
+        return df, empty_summary
 
     statuses = df["status"].astype(str).str.lower()
     total = int(len(df))

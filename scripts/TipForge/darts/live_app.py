@@ -532,7 +532,11 @@ def main() -> None:
 
     # --- Paper Betting & Automatic Settlement ---
     st.subheader("📝 Paper Betting & Automatikus Kiértékelés")
-    paper_df, paper_summary = load_paper_bets_summary()
+    clean_only = st.toggle(
+        "Csak tiszta betek (hibás odds és hiányzó prior szűrése)",
+        value=True,
+    )
+    paper_df, paper_summary = load_paper_bets_summary(clean_only=clean_only)
     p_cols = st.columns(5)
     p_cols[0].metric("Összes bet", paper_summary["total"])
     p_cols[1].metric(
@@ -543,7 +547,8 @@ def main() -> None:
     p_cols[3].metric("Összes PnL (egység)", f"{paper_summary['total_pnl']:+.2f}")
     p_cols[4].metric("ROI %", f"{paper_summary['roi']:+.2f}%")
     if not paper_df.empty:
-        st.dataframe(paper_df.iloc[::-1], use_container_width=True, hide_index=True)
+        display_paper_df = paper_df.iloc[::-1].rename(columns={"quality_flag": "Flag"})
+        st.dataframe(display_paper_df, use_container_width=True, hide_index=True)
     else:
         st.info("Még nincs rögzített paper bet (`data/live/paper_bets.csv`).")
 

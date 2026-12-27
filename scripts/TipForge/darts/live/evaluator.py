@@ -445,6 +445,19 @@ def append_live_log(
     rows = [asdict(item) for item in evaluated]
     fieldnames = list(rows[0].keys())
 
+    if file_exists:
+        with log_path.open("r", newline="", encoding="utf-8") as rf:
+            existing_header = next(csv.reader(rf), [])
+        if existing_header and existing_header != fieldnames:
+            with log_path.open("r", newline="", encoding="utf-8") as rf:
+                all_existing = list(csv.reader(rf))
+            migrated = [fieldnames]
+            for old_row in all_existing[1:]:
+                row_map = dict(zip(existing_header, old_row))
+                migrated.append([row_map.get(col, "") for col in fieldnames])
+            with log_path.open("w", newline="", encoding="utf-8") as wf:
+                csv.writer(wf).writerows(migrated)
+
     with log_path.open("a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         if not file_exists:
