@@ -1,0 +1,290 @@
+---
+title: "Idényen belüli teljesítményváltozás, volatilitás és trendfordulók"
+subtitle: "Módszertani és vizuális prototípus (Dummy adatos szakdolgozati mockup)"
+author: "Kutatási Prototípus"
+date: today
+lang: hu
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    toc-location: left
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Kód megtekintése"
+    self-contained: true
+    df-print: paged
+execute:
+  warning: false
+  message: false
+jupyter: python3
+---
+
+::: {.callout-note title="A prototípus célja és szerkezete"}
+Ez a dokumentum a teljes elemzési folyamat **szintetikus (dummy) adatokkal** felépített, szakdolgozati logikai ívre felfűzött prototípusa. A cél a **struktúra, a módszertani átláthatóság, az ábrázolási design és az értelmezési keret** validálása, mielőtt a valós bajnoki adatokra ráengedjük a kódot.
+
+Minden fejezet az alábbi tudományos logikát követi:
+**Kutatási kérdés → Hipotézis / Várakozás → Módszertan & Korlátok → Számítás & Vizualizáció → Értelmezés & Átvezetés.**
+:::
+
+```{python}
+#| label: setup
+#| code-summary: "Környezet és adatok betöltése"
+import sys
+import warnings
+from pathlib import Path
+
+warnings.filterwarnings("ignore")
+
+ROOT = Path("..").resolve()
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from src.data_loader import load_match_data
+from src.data_validation import validate_match_data
+from src.feature_engineering import add_features
+from src.opponent_strength import add_opponent_strength
+from src.volatility import add_rolling_volatility, compute_team_volatility_summary
+from src.monthly_analysis import compute_monthly_summary, get_top_swings
+from src.explanatory_analysis import compute_vif, run_fe_clustered_ols, select_and_diagnose_case_studies
+from src.time_series import detect_all_team_changepoints, rolling_origin_backtest
+from src import visualization as viz
+
+RAW_PATH = ROOT / "data" / "raw" / "dummy_league_autumn.csv"
+df = load_match_data(RAW_PATH)
+val_df = validate_match_data(df)
+
+df = add_features(df)
+df = add_opponent_strength(df)
+df = add_rolling_volatility(df)
+
+vol_summary = compute_team_volatility_summary(df)
+monthly_df = compute_monthly_summary(df)
+swings = get_top_swings(monthly_df, min_matches=3)
+```
+
+# Módszertan és Adat-előkészítés
+
+## Kutatási keret és adatszerkezet
+
+A vizsgálat alapegysége a **csapat–mérkőzés** megfigyelés: minden lejátszott találkozó pontosan két rekordot alkot (hazai és vendég szemszögből). A prototípusban egy 12 fiktív csapatból álló, 18 fordulós (július–december) bajnokság szintetikus adatait használjuk (`{python} len(df)` sor, `{python} df["gameId"].nunique()` mérkőzés).
+
+::: {.callout-important title="Módszertani rögzítés: Per 90 standardizálás"}
+Mivel a mérkőzésszintű adatbázisban minden sor teljes bajnoki találkozót reprezentál (`GM = 1`, játékperc-adat nélkül), a **per 90** és a **per meccs** értékek matematikailag egyenértékűek. Az egységesség érdekében a pontszerzést **Pont / Meccs (PPM)** és **Points %** formában, míg minden játékeseményt (gól, xG, lövés, érintés) **per 90** alapon standardizálva mutatunk be.
+:::
+
+```{python}
+#| label: validation-table
+val_df
+```
+
+## Származtatott mutatók és Data Leakage elleni védelem
+
+1. **Várható pontszám (`xPTS_Poisson`):** Mivel az eredeti forrás nem tartalmaz mérkőzésenkénti xPTS-t, független Poisson-eloszlással ($\lambda_{\text{hazai}} = \text{xG}_{\text{hazai}}$, $\lambda_{\text{vendég}} = \text{xG}_{\text{vendég}}$, $0\text{–}12$ gól tartományon összegzett valószínűségi mátrix) állítjuk elő, ahol mérkőzésenként teljesül a $\text{xPTS}_A + \text{xPTS}_B = 3$ megmaradási törvény. *Korlát:* a modell eltekint a gólok közötti esetleges alacsony gólszámú korrelációtól (Dixon–Coles), ezért kizárólag közelítő játékminőségi benchmarkként értelmezendő.
+2. **Hatékonysági mutatók:** `Goals - xG` (befejezési hatékonyság), `GA - xGA` (kapus/védelmi túlteljesítés vagy pech) és `Points - xPTS_Poisson`.
+3. **Ellenfélerősség (Data Leakage nélkül):** Három külön dimenzióban mérjük — eredményességi (`Opp PPM Diff`), támadó (`Opp Attack Index/Diff`) és védekező (`Opp Defense Index/Diff`) — szigorúan az adott mérkőzés **előtti** adatokból számolva (Season-to-date és Rolling 5 ablakban). Az 1. fordulóban hiányzó előzmények miatt az érték szándékosan `NA`.
+
+---
+
+# I. Fejezet – Havi teljesítmény és formaingadozás
+
+::: {.callout-tip title="Alapkérdés és Hipotézis"}
+**Kutatási kérdés:** Hogyan változik a csapatok teljesítménye hónapról hónapra, és mennyire válik el egymástól az *átlagos teljesítmény* és a *teljesítmény-volatilitás*?  
+**Hipotézis:** A naptári hónapok között jelentős kilengések várhatók, de a kis elemszámú hónapok (`n < 3`) torzító hatásától megtisztítva is élesen elkülönülnek a stabil és a volatilis csapatok, illetve a tényleges pontszám gyakran elválik a `xPTS_Poisson` által jelzett játékminőségtől.
+:::
+
+## Havi eredményességi körkép
+
+Minden naptári hónapot külön kezelünk. Az összehasonlíthatóság érdekében minden cellában és táblázatban feltüntetjük a lejátszott mérkőzések számát (`n`) és a maximálisan megszerezhető pontszámot (`3 × n`). A 3 mérkőzés alatti hónapokban a havi szórást `NA`-val jelöljük.
+
+```{python}
+#| label: fig-monthly-heatmap
+fig_hm = viz.plot_interactive_monthly_heatmap(monthly_df)
+fig_hm.show()
+```
+
+```{python}
+#| label: fig-monthly-lines
+fig_lines = viz.plot_interactive_team_trajectories(monthly_df)
+fig_lines.show()
+```
+
+### Legnagyobb havi formafordulók ($n \ge 3$ szűrővel)
+
+```{python}
+#| label: tbl-swings
+pos_s = swings["positive"].copy()
+pos_s["Irány"] = "Pozitív forduló"
+neg_s = swings["negative"].copy()
+neg_s["Irány"] = "Negatív forduló"
+pd.concat([pos_s.head(3), neg_s.head(3)], ignore_index=True)
+```
+
+## Volatilitás és stabilitás elkülönítése
+
+A teljesítmény ingadozását három dimenzióban (Points, xG-diff, Goal-diff szórás) és egy kiegészítő **Kompozit Volatilitási Index** formájában is vizsgáljuk.
+
+```{python}
+#| label: fig-perf-vol
+fig_pv = viz.plot_performance_vs_volatility(vol_summary)
+plt.show()
+```
+
+```{python}
+#| label: tbl-vol-summary
+vol_summary[["Team", "Matches", "TotalPoints", "MaxPoints", "PPM", "xPTS_per_Match", "Points_Vol", "xGDiff_Vol", "GoalDiff_Vol", "Composite_Vol_Index"]].round(2)
+```
+
+## Eredményesség vs. Játékminőség (`Points` vs. `xPTS_Poisson`)
+
+```{python}
+#| label: fig-pts-xpts
+fig_px = viz.plot_points_vs_xpts(vol_summary)
+plt.show()
+```
+
+::: {.callout-note title="I. Fejezet – Összegzés és átvezetés"}
+A leíró elemzés megmutatta, *kik* és *mikor* ingadoztak a legjobban, valamint hol tért el a pontszerzés a várható játékminőségtől. A következő fejezetben arra keressük a választ, hogy **mi okozza** ezeket a változásokat: az ellenfélerősség, a támadó/védekező mutatók vagy a taktikai profil eltolódása?
+:::
+
+---
+
+# II. Fejezet – A teljesítményváltozások magyarázó tényezői
+
+::: {.callout-tip title="Alapkérdés és Hipotézis"}
+**Kutatási kérdés:** Milyen tényezők magyarázzák a mérkőzésszintű pontszerzés és játékminőség változásait?  
+**Hipotézis:** A hazai pálya és az ellenfél erőssége mellett a helyzetminőség (`xG-diff`) dominálja a pontszerzést, ugyanakkor rövid távon a befejezési variancia (`Goals - xG`) jelentős zajt visz az eredményekbe.
+:::
+
+## Multikollinearitás-ellenőrzés (VIF) és Fixhatású OLS
+
+A regressziós modell felépítése előtt ellenőrizzük a magyarázó változók közötti multikollinearitást (VIF < 5 kívánatos), majd **csapat-fixhatású OLS** modellt illesztünk csapatra **klaszterezett standard hibákkal** és standardizált ($\beta$) együtthatókkal, kontrollálva a hazai pályára, az ellenfélerősségre és a pihenőnapokra.
+
+```{python}
+#| label: vif-and-ols
+predictors = ["IsHome", "Opp_PPM_Diff_STD", "xGDiff", "Goals_minus_xG", "PPDA", "Poss%", "RestDays"]
+vif_df = compute_vif(df, predictors)
+reg_df, reg_stats = run_fe_clustered_ols(df, target="Points", predictors=predictors)
+```
+
+```{python}
+#| label: tbl-vif
+vif_df
+```
+
+A modell illeszkedése: **$n = `{python} reg_stats['n_obs']`$ megfigyelés**, **$R^2 = `{python} reg_stats['r2']`$, korrigált $R^2 = `{python} reg_stats['r2_adj']`$**.
+
+```{python}
+#| label: fig-ols-betas
+fig_reg = viz.plot_regression_betas(reg_df)
+plt.show()
+```
+
+```{python}
+#| label: tbl-ols
+reg_df
+```
+
+## A legnagyobb kilengések 6 dimenziós esettanulmányai
+
+A következő füleken (tabset) automatikusan kiválasztva látható a négy kulcseset részletes, 6 dimenziós diagnózisa (ellenfélerősség, támadás, védekezés, helyzetkihasználás, taktika, terhelés).
+
+```{python}
+#| label: prep-cases
+cases = select_and_diagnose_case_studies(df, monthly_df, vol_summary)
+```
+
+::: {.panel-tabset}
+
+### Pozitív formaforduló (`{python} cases['positive_swing']['team']`)
+**Időszak:** `{python} cases['positive_swing']['month']` | **Havi PPM változás:** `+{python} cases['positive_swing']['delta_ppm']`
+
+```{python}
+cases['positive_swing']['profile']
+```
+
+### Negatív formaforduló (`{python} cases['negative_swing']['team']`)
+**Időszak:** `{python} cases['negative_swing']['month']` | **Havi PPM változás:** `{python} cases['negative_swing']['delta_ppm']`
+
+```{python}
+cases['negative_swing']['profile']
+```
+
+### Legnagyobb Eredmény–Minőség eltérés (`{python} cases['quality_gap']['team']`)
+**Kumulált `Points - xPTS` eltérés:** `{python} cases['quality_gap']['gap_pts']` pont
+
+```{python}
+cases['quality_gap']['profile']
+```
+
+### Legnagyobb volatilitás (`{python} cases['highest_volatility']['team']`)
+**Kompozit Volatilitási Index:** `{python} cases['highest_volatility']['vol_idx']`
+
+```{python}
+cases['highest_volatility']['profile']
+```
+
+:::
+
+::: {.callout-note title="II. Fejezet – Összegzés és átvezetés"}
+A magyarázó modellezés elkülönítette a strukturális játékminőséget a véletlenszerű befejezési kilengésektől. A záró fejezetben megvizsgáljuk, hogy a megfigyelt változások **átmeneti zajok vagy tartós strukturális trendfordulók**, és mennyire jelezhető előre a csapatok következő mérkőzése.
+:::
+
+---
+
+# III. Fejezet – Trendek, fordulópontok és előrejelzés
+
+::: {.callout-tip title="Alapkérdés és Hipotézis"}
+**Kutatási kérdés:** Átmeneti kilengésről vagy tartós trendfordulóról beszélünk, és a nagyobb volatilitás rontja-e az előrejelezhetőséget?  
+**Hipotézis:** A strukturális töréspontok objektíven elkülöníthetők a rövid távú zajtól, ugyanakkor a rövid (18 mérkőzéses) sorozatokon a magas volatilitású csapatoknál az out-of-sample előrejelzési hiba szignifikánsan nagyobb.
+:::
+
+## Strukturális töréspontok (Change Point Detection)
+
+A 18 mérkőzéses idősorokon variancia-csökkenés (bináris szegmentálás) alapján azonosítjuk a domináns töréspontokat az `xG-diff` mutatóban.
+
+```{python}
+#| label: tbl-changepoints
+cp_df = detect_all_team_changepoints(df, metric="xGDiff")
+cp_df.head(6)
+```
+
+```{python}
+#| label: fig-top-changepoint
+top_cp_team = cp_df.iloc[0]["Team"]
+top_cp_round = int(cp_df.iloc[0]["Töréspont (Forduló)"]) if pd.notna(cp_df.iloc[0]["Töréspont (Forduló)"]) else None
+fig_cp = viz.plot_team_trend_changepoint(df, top_cp_team, top_cp_round)
+plt.show()
+```
+
+## Mérkőzésszintű idősoros backtesting (Rolling-Origin)
+
+Mivel egy idényen belül a havi megfigyelések száma ($n=6$) túl alacsony komplex idősoros modellezéshez, az előrejelzést **mérkőzésszinten** végezzük szigorú időrendi (expanding-window, 7–18. forduló) kiértékeléssel. Összehasonlítjuk a **Naiv**, a **Bővülő átlag**, az **Exponenciális simítás** és az **ARIMA(1,0,0)** modellek teljesítményét.
+
+```{python}
+#| label: tbl-backtest
+overall_bt, per_team_bt = rolling_origin_backtest(df, target="xGDiff", min_train=6)
+overall_bt
+```
+
+## Volatilitás és előrejelezhetőség kapcsolata
+
+```{python}
+#| label: fig-vol-error
+fig_ve = viz.plot_vol_vs_forecast_error(vol_summary, per_team_bt)
+plt.show()
+```
+
+---
+
+# Összefoglaló Következtetések (Szakdolgozati Szintézis)
+
+1. **Leíró réteg:** A havi bontás `n` és `3×n` megjelöléssel átláthatóan mutatja a formahullámokat, miközben a `Points` és `xPTS_Poisson` összevetése azonnal leleplezi a fenntarthatatlan eredményességet.
+2. **Magyarázó réteg:** A klaszterezett standard hibájú fixhatású OLS és a 6 dimenziós esettanulmányok elválasztják a sorsolás nehézségét (`Opp PPM Diff`), a taktikai váltást és a helyzetkihasználási szerencsét.
+3. **Előrejelző réteg:** A mérkőzésszintű töréspont-keresés és a rolling-origin backtesting számszerűsíti, hogy mely változások tartósak, és hogyan korlátozza a volatilitás az előrejelezhetőséget.

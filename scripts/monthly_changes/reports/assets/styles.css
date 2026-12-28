@@ -1,0 +1,33 @@
+/* Letisztult akadémiai / FiveThirtyEight ihletésű stílus */
+body {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #1F2937;
+  line-height: 1.65;
+  background-color: #FFFFFF;
+}
+
+h1, h2, h3 {
+  color: #1B4F72;
+  font-weight: 700;
+  margin-top: 1.6em;
+}
+
+h1.title {
+  color: #111827;
+  font-size: 2.1rem;
+  border-bottom: 3px solid #1B4F72;
+  padding-bottom: 0.4rem;
+}
+
+.callout {
+  border-radius: 6px;
+  margin: 1.2rem 0;
+}
+
+table {
+  font-size: 0.9rem;
+}
+
+.plotly-graph-div {
+  margin: 1.2rem auto;
+}

@@ -1,0 +1,290 @@
+---
+title: "NB I 2026–2027 Ősz: Havi formaváltozás, teljesítményingadozás és trendelemzés"
+subtitle: "Adatvezérelt elemzés az 1–18. forduló mérkőzésadatai alapján"
+author: "NB I Teljesítményelemzés"
+date: today
+lang: hu
+format:
+  html:
+    theme: cosmo
+    css: ../assets/styles.css
+    toc: true
+    toc-location: left
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-summary: "Kód megtekintése"
+    self-contained: true
+    df-print: paged
+execute:
+  warning: false
+  message: false
+jupyter: python3
+---
+
+::: {.callout-note title="Az elemzés felépítése és logikai íve"}
+Ez az elemzés nem csupán egy statisztikai eredménylista: egy szakdolgozati logikai ív mentén végigkíséri az olvasót azon, hogy **mit, miért és hogyan** vizsgálunk az NB I 2026–2027-es őszi szezonjában.
+
+Minden fejezet ugyanazt az átlátható gondolatmenetet követi:  
+**Kutatási kérdés → Várakozás → Módszertan és korlátok → Számítás és ábra → Értelmezés és átvezetés.**
+:::
+
+```{python}
+#| label: setup
+#| code-summary: "Környezet és NB I adatok betöltése"
+import sys
+import warnings
+from pathlib import Path
+
+warnings.filterwarnings("ignore")
+
+ROOT = Path("../..").resolve()
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from src.data.data_loader import load_match_data
+from src.data.data_validation import validate_match_data
+from src.features.feature_engineering import add_features
+from src.features.opponent_strength import add_opponent_strength
+from src.features.volatility import add_rolling_volatility, compute_team_volatility_summary
+from src.analysis.monthly_analysis import compute_monthly_summary, get_top_swings
+from src.analysis.explanatory_analysis import compute_vif, run_fe_clustered_ols, select_and_diagnose_case_studies
+from src.analysis.time_series import detect_all_team_changepoints, rolling_origin_backtest
+from src.viz import visualization as viz
+
+RAW_PATH = ROOT / "data" / "raw" / "NB1_2026-2027_games_autumn.csv"
+df = load_match_data(RAW_PATH)
+val_df = validate_match_data(df)
+
+df = add_features(df)
+df = add_opponent_strength(df)
+df = add_rolling_volatility(df)
+
+vol_summary = compute_team_volatility_summary(df)
+monthly_df = compute_monthly_summary(df)
+swings = get_top_swings(monthly_df, min_matches=3)
+```
+
+# Módszertan és Adat-előkészítés
+
+## Az adatbázis szerkezete és ellenőrzése
+
+A vizsgálat mérkőzésszintű csapatadatokra épül: minden bajnoki találkozó pontosan két sorban szerepel (a hazai és a vendég csapat szemszögéből). A 2026–2027-es őszi idényből **18 forduló** (`{python} df["gameId"].nunique()` mérkőzés, `{python} len(df)` csapat–mérkőzés rekord) áll rendelkezésre július vége és december közepe között.
+
+::: {.callout-important title="Módszertani rögzítés: Per 90 standardizálás"}
+Mivel a mérkőzésadatokban minden sor egy teljes bajnoki mérkőzést jelent (`GM = 1`, külön játékperc-oszlop nélkül), a **per 90** és a **per meccs** mutatók matematikailag megegyeznek. Az egységesség érdekében a pontszerzést **Pont / Meccs (PPM)** és **Elért pont %** formában, minden egyéb játékeseményt (gól, xG, lövés, érintés) pedig **per 90** alapon mutatunk be.
+:::
+
+```{python}
+#| label: validation-table
+val_df
+```
+
+## Származtatott mutatók és az időrendiség védelme
+
+1. **Várható pontszám (`xPTS_Poisson`):** Mivel az eredeti adatforrás nem tartalmaz mérkőzésenkénti xPTS-t, a két csapat várható góljaiból (`xG_hazai` és `xG_vendég`) független Poisson-eloszlással, 0–12 gól tartományon összegzett valószínűségi mátrix segítségével számítjuk ki. Minden mérkőzésen teljesül, hogy `xPTS_hazai + xPTS_vendég = 3`. *Korlát:* a modell nem veszi figyelembe az alacsony gólszámú meccsek sajátos döntetlen-korrekcióját (Dixon–Coles), így közelítő játékminőségi irányszámként kezelendő.
+2. **Hatékonysági mutatók:** `Goals - xG` (helyzetkihasználás), `GA - xGA` (kapus- és védelmi túlteljesítés/pech) és `Points - xPTS_Poisson`.
+3. **Ellenfélerősség (jövőbeli adatok kizárásával):** Három külön dimenzióban mérjük — az ellenfél addigi pontátlaga (`Opp PPM Diff`), támadóereje (`Opp Attack Index`) és védekezőereje (`Opp Defense Index`) — szigorúan a mérkőzést **megelőző** találkozók alapján (idény elejétől és az utolsó 5 meccsen). Az 1. fordulóban előzmény hiányában az érték `NA`.
+
+---
+
+# I. Fejezet – Havi teljesítmény és formaingadozás
+
+::: {.callout-tip title="Alapkérdés és Várakozás"}
+**Kutatási kérdés:** Hogyan alakult az NB I-es csapatok teljesítménye hónapról hónapra az őszi szezonban, és mely csapatok voltak a legkiegyensúlyozottabbak, illetve a legkiszámíthatatlanabbak?  
+**Várakozás:** A hónapok között jelentős kilengések láthatók, ugyanakkor az átlagos ponttermelés és a teljesítmény ingadozása különválik: lesznek stabilan jól vagy stabilan gyengén teljesítő csapatok, és olyanok is, akiknél egyik hónapról a másikra éles fordulat következik be.
+:::
+
+## Havi eredményességi körkép
+
+A július végi csonka nyitány (1–2 forduló) torzító hatásának elkerülése érdekében a júliusi mérkőzéseket összevontuk az augusztussal (`2026-07/08`), így minden időablakban érdemi elemszám áll rendelkezésre. Emellett minden cellában feltüntetjük a lejátszott meccsek számát (`n`) és a maximálisan megszerezhető pontot (`3 × n`). A 3 mérkőzés alatti időszakokban a szórást `NA`-val jelöljük.
+
+```{python}
+#| label: fig-monthly-heatmap
+fig_hm = viz.plot_interactive_monthly_heatmap(monthly_df)
+fig_hm.show()
+```
+
+```{python}
+#| label: fig-monthly-lines
+fig_lines = viz.plot_interactive_team_trajectories(monthly_df)
+fig_lines.show()
+```
+
+### Legnagyobb havi formafordulók (legalább 3 meccses hónapok között)
+
+```{python}
+#| label: tbl-swings
+pos_s = swings["positive"].copy()
+pos_s["Irány"] = "Pozitív forduló"
+neg_s = swings["negative"].copy()
+neg_s["Irány"] = "Negatív forduló"
+pd.concat([pos_s.head(3), neg_s.head(3)], ignore_index=True)
+```
+
+## Teljesítmény és ingadozás szétválasztása
+
+A formaingadozást három külön mutatón (pont/meccs szórás, xG-különbség szórás, gólkülönbség szórás) és egy közérthető **Összesített Ingadozási Mutató** segítségével vizsgáljuk (ahol a 0 jelenti a bajnoki átlagot).
+
+```{python}
+#| label: fig-perf-vol
+fig_pv = viz.plot_performance_vs_volatility(vol_summary)
+plt.show()
+```
+
+```{python}
+#| label: tbl-vol-summary
+vol_summary[["Team", "Matches", "TotalPoints", "MaxPoints", "PPM", "xPTS_per_Match", "Points_Vol", "xGDiff_Vol", "GoalDiff_Vol", "Osszesitett_Ingadozas"]].round(2)
+```
+
+## Eredményesség vs. Játékminőség (`Points` vs. `xPTS_Poisson`)
+
+```{python}
+#| label: fig-pts-xpts
+fig_px = viz.plot_points_vs_xpts(vol_summary)
+plt.show()
+```
+
+::: {.callout-note title="I. Fejezet – Összegzés és átvezetés"}
+Az első fejezet megmutatta, *melyik* NB I-es csapat mikor volt a csúcson vagy mélyponton, és hol vált el a szerzett pont a helyzetek minőségétől. A következő fejezetben azt vizsgáljuk meg, **mi áll a változások mögött**: a sorsolás nehézsége, a helyzetkihasználás, a taktika vagy a terhelés?
+:::
+
+---
+
+# II. Fejezet – A teljesítményváltozások magyarázó tényezői
+
+::: {.callout-tip title="Alapkérdés és Várakozás"}
+**Kutatási kérdés:** Milyen tényezők magyarázzák leginkább a mérkőzésszintű pontszerzés ingadozását az NB I-ben?  
+**Várakozás:** A hazai pálya és az ellenfél ereje mellett a kialakított helyzetek minősége (`xG-különbség`) adja a pontszerzés gerincét, míg a befejezési pontosság (`Goals - xG`) rövid távú kilengéseket okoz.
+:::
+
+## Változók közötti átfedés (VIF) és Többtényezős modell
+
+Először ellenőrizzük, hogy a bevont magyarázó tényezők nem fedik-e túl egymást (VIF < 5 kívánatos), majd egy csapatonkénti alapértelmezett erősséget is kiszűrő többtényezős regresszióval megmérjük az egyes hatások relatív súlyát.
+
+```{python}
+#| label: vif-and-ols
+predictors = ["IsHome", "Opp_PPM_Diff_STD", "xGDiff", "Goals_minus_xG", "PPDA", "Poss%", "RestDays"]
+vif_df = compute_vif(df, predictors)
+reg_df, reg_stats = run_fe_clustered_ols(df, target="Points", predictors=predictors)
+```
+
+```{python}
+#| label: tbl-vif
+vif_df
+```
+
+A modell összesen **$n = `{python} reg_stats['n_obs']`$ mérkőzés-megfigyelésen** futott, és a pontszerzés ingadozásának **`{python} round(reg_stats['r2']*100, 1)`%-át** magyarázza ($R^2 = `{python} reg_stats['r2']`$).
+
+```{python}
+#| label: fig-ols-betas
+fig_reg = viz.plot_regression_betas(reg_df)
+plt.show()
+```
+
+```{python}
+#| label: tbl-ols
+reg_df
+```
+
+## A legnagyobb kilengések 6 dimenziós esettanulmányai
+
+Az alábbi füleken az NB I őszi idényének négy legkiemelkedőbb esete látható 6 szempontból (ellenfélerősség, támadás, védekezés, helyzetkihasználás, taktika, terhelés) megvizsgálva.
+
+```{python}
+#| label: prep-cases
+cases = select_and_diagnose_case_studies(df, monthly_df, vol_summary)
+```
+
+::: {.panel-tabset}
+
+### Pozitív formaforduló (`{python} cases['positive_swing']['team']`)
+**Időszak:** `{python} cases['positive_swing']['month']` | **Havi PPM javulás:** `+{python} cases['positive_swing']['delta_ppm']`
+
+```{python}
+cases['positive_swing']['profile']
+```
+
+### Negatív formaforduló (`{python} cases['negative_swing']['team']`)
+**Időszak:** `{python} cases['negative_swing']['month']` | **Havi PPM visszaesés:** `{python} cases['negative_swing']['delta_ppm']`
+
+```{python}
+cases['negative_swing']['profile']
+```
+
+### Legnagyobb Eredmény–Minőség eltérés (`{python} cases['quality_gap']['team']`)
+**Kumulált `Points - xPTS` eltérés:** `{python} cases['quality_gap']['gap_pts']` pont
+
+```{python}
+cases['quality_gap']['profile']
+```
+
+### Legnagyobb ingadozás (`{python} cases['highest_volatility']['team']`)
+**Összesített Ingadozási Mutató:** `{python} cases['highest_volatility']['vol_idx']`
+
+```{python}
+cases['highest_volatility']['profile']
+```
+
+:::
+
+::: {.callout-note title="II. Fejezet – Összegzés és átvezetés"}
+A többtényezős modell és az esettanulmányok megmutatták, hogyan oszlik meg a szerep a helyzetkialakítás, a befejezési szerencse és a sorsolás között. A záró fejezetben azt vizsgáljuk meg, hogy a látott formaváltozások **átmeneti kilengések vagy tartós fordulópontok**, és mennyire jelezhető előre a csapatok következő meccse.
+:::
+
+---
+
+# III. Fejezet – Trendek, fordulópontok és előrejelzés
+
+::: {.callout-tip title="Alapkérdés és Várakozás"}
+**Kutatási kérdés:** Mely csapatoknál történt valódi, tartós trendforduló az ősz folyamán, és a nagyobb ingadozás rontja-e a jövőbeli teljesítmény előrejelezhetőségét?  
+**Várakozás:** A 18 fordulós sorozatokon az egyszerűbb, stabilizáló előrejelzések (addigi átlag, súlyozott simítás) jobban teljesítenek a túlérzékeny modelleknél, és a kiszámíthatatlanabb csapatoknál nagyobb az előrejelzési hiba.
+:::
+
+## Forma-fordulópontok keresése
+
+A 18 fordulós mérkőzéssorozatokon megkeressük azt a fordulót, ahol a csapat játékminősége (`xG-különbség`) a legélesebben kettévált.
+
+```{python}
+#| label: tbl-changepoints
+cp_df = detect_all_team_changepoints(df, metric="xGDiff")
+cp_df.head(6)
+```
+
+```{python}
+#| label: fig-top-changepoint
+top_cp_team = cp_df.iloc[0]["Team"]
+top_cp_round = int(cp_df.iloc[0]["Fordulópont (Forduló)"]) if pd.notna(cp_df.iloc[0]["Fordulópont (Forduló)"]) else None
+fig_cp = viz.plot_team_trend_changepoint(df, top_cp_team, top_cp_round)
+plt.show()
+```
+
+## Időrendi előrejelzési próba (7–18. forduló)
+
+Mivel egy félévben kevés a naptári hónap (6 db), az előrejelzést **mérkőzésszinten** teszteljük szigorú időrendi módszerrel (minden fordulóban csak az addig lejátszott meccseket használjuk fel). Négy megközelítést hasonlítunk össze: **Utolsó meccs (Naiv)**, **Addigi átlag**, **Súlyozott simítás** és **ARIMA idősoros modell**.
+
+```{python}
+#| label: tbl-backtest
+overall_bt, per_team_bt = rolling_origin_backtest(df, target="xGDiff", min_train=6)
+overall_bt
+```
+
+## Ingadozás és előrejelezhetőség kapcsolata
+
+```{python}
+#| label: fig-vol-error
+fig_ve = viz.plot_vol_vs_forecast_error(vol_summary, per_team_bt)
+plt.show()
+```
+
+---
+
+# Összefoglaló Következtetések
+
+1. **Havi körkép:** A `n` és `3 × n` feltüntetése mellett tisztán látszik, mely csapatok teljesítménye maradt stabil a sűrű őszi hónapokban, és kiknél történt éles formahullám.
+2. **Magyarázó réteg:** A többtényezős modell és a 6 dimenziós esettanulmányok elkülönítik a tartós játékminőséget a rövid távú befejezési kilengésektől és a sorsolás nehézségétől.
+3. **Trendek és előrejelzés:** A fordulópont-keresés és az időrendi előrejelzési próba megmutatja, hogy a 18 fordulós távon mely csapatoknál állt be valódi irányváltás, és hogyan nehezíti meg a magas ingadozás a következő meccs megjóslását.
