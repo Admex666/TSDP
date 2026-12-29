@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 import requests
 
 from live.evaluator import EvaluatedMatch
+from live.paper_trader import compute_quality_flag
 
 load_dotenv()
 
@@ -118,13 +119,25 @@ def dispatch_alerts(
     to: str = "owner",
     topic_id: int | None = None,
     dry_run: bool = False,
+    skip_flagged: bool = True,
 ) -> list[str]:
-    """Filter evaluated matches by ``min_edge`` (or comeback flag) and send deduplicated alerts."""
+    """Filter evaluated matches by ``min_edge`` (and optional quality flag) and send deduplicated alerts."""
     dispatched: list[str] = []
     for item in evaluated:
         has_edge = item.best_side != "NONE" and item.best_edge is not None and item.best_edge >= min_edge
         if not has_edge:
             continue
+
+        if skip_flagged:
+            flag = compute_quality_flag(
+                edge=item.best_edge,
+                is_live=item.is_live,
+                total_legs_completed=item.total_legs_completed,
+                home_prior_known=item.home_prior_known,
+                away_prior_known=item.away_prior_known,
+            )
+            if flag != "":
+                continue
 
         leg_count = item.total_legs_completed
         if not tracker.should_send(item.event_id, item.best_side, leg_count):

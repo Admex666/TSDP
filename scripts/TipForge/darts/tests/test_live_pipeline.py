@@ -7,11 +7,11 @@ import math
 from pathlib import Path
 import tempfile
 
-from live.evaluator import LiveEvaluator, append_live_log, normalize_player_name
+from live.evaluator import LiveEvaluator, append_live_log, append_set_odds_log, normalize_player_name
 from live.notifier import AlertTracker, dispatch_alerts
 from live.paper_trader import record_paper_bets
 from live.sofascore_live import classify_turn_phase, parse_event_state, parse_point_by_point
-from live.tippmix_live import TippmixMatchOdds
+from live.tippmix_live import TippmixMatchOdds, TippmixScrapeResult, TippmixSetOdds
 
 
 def test_classify_turn_phase_szeles_boundaries() -> None:
@@ -158,8 +158,8 @@ def test_alert_tracker_deduplication() -> None:
         tippmix_matches=[TippmixMatchOdds("Player A", "Player B", home_odds=2.50, away_odds=1.50)],
     )
 
-    sent1 = dispatch_alerts([res], tracker=tracker, min_edge=0.05, dry_run=True)
-    sent2 = dispatch_alerts([res], tracker=tracker, min_edge=0.05, dry_run=True)
+    sent1 = dispatch_alerts([res], tracker=tracker, min_edge=0.05, dry_run=True, skip_flagged=False)
+    sent2 = dispatch_alerts([res], tracker=tracker, min_edge=0.05, dry_run=True, skip_flagged=False)
     assert len(sent1) == 1
     assert len(sent2) == 0  # Deduplicated for same (event_id, side, leg_count)
 
@@ -325,3 +325,70 @@ def test_record_paper_bets_cold_start_guard() -> None:
         # Live match with unknown prior is still allowed
         m_unknown_pre.is_live = True
         assert record_paper_bets([m_unknown_pre], min_edge=0.05, path=bets_csv) == 1
+
+
+def test_dispatch_alerts_skip_flagged_guard() -> None:
+    evaluator = LiveEvaluator()
+    ev_json = {
+        "id": 888001,
+        "homeTeam": {"name": "Luke Littler"},
+        "awayTeam": {"name": "Michael van Gerwen"},
+        "tournament": {"name": "PDC World Championship"},
+        "status": {"type": "inprogress"},
+        "homeScore": {"current": 0, "period1": 1},
+        "awayScore": {"current": 0, "period1": 1},
+    }
+    state = parse_event_state(ev_json, {})
+    clean_match = evaluator.evaluate_event(
+        state,
+        tippmix_matches=[TippmixMatchOdds("Luke Littler", "Michael van Gerwen", home_odds=2.20, away_odds=1.70, is_live=True)],
+    )
+    clean_match.best_side = "HOME"
+    clean_match.best_edge = 0.12
+
+    suspect_match = evaluator.evaluate_event(
+        state,
+        tippmix_matches=[TippmixMatchOdds("Luke Littler", "Michael van Gerwen", home_odds=10.0, away_odds=1.05, is_live=True)],
+    )
+    suspect_match.event_id = 888002
+    suspect_match.best_side = "HOME"
+    suspect_match.best_edge = 0.55
+
+    missing_prior_match = evaluator.evaluate_event(
+        state,
+        tippmix_matches=[TippmixMatchOdds("Luke Littler", "Michael van Gerwen", home_odds=2.20, away_odds=1.70, is_live=True)],
+    )
+    missing_prior_match.event_id = 888003
+    missing_prior_match.away_prior_known = False
+    missing_prior_match.total_legs_completed = 0
+    missing_prior_match.best_side = "HOME"
+    missing_prior_match.best_edge = 0.12
+
+    tracker = AlertTracker(cooldown_seconds=300.0)
+    sent = dispatch_alerts([clean_match, suspect_match, missing_prior_match], tracker=tracker, min_edge=0.05, dry_run=True)
+    assert len(sent) == 1
+    assert "Luke Littler" in sent[0]
+
+
+def test_set_odds_dataclass_and_append_log() -> None:
+    res = TippmixScrapeResult(matches=[], ok=True, status="ok")
+    assert res.set_odds == []
+
+    sample = TippmixSetOdds(
+        timestamp_utc="2026-12-29T20:25:00+00:00",
+        home_player="Michael van Gerwen",
+        away_player="Ryan Joyce",
+        market_name="Ki nyeri? - 6. játszma",
+        home_odds=2.75,
+        away_odds=1.43,
+        is_live=True,
+        source_url="https://www.tippmixpro.hu/hu/fogadas/i/elo-esemenyek/45/darts/vilag/pdc-vb/michael-van-gerwen-ryan-joyce/323513334077923328",
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        log_path = Path(tmp) / "set_odds_log.csv"
+        written = append_set_odds_log([sample], log_path=log_path)
+        assert written == 1
+        assert log_path.exists()
+        text = log_path.read_text(encoding="utf-8")
+        assert "Ki nyeri? - 6. játszma" in text
+        assert "2.75" in text

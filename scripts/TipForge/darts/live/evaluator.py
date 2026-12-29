@@ -14,10 +14,11 @@ from typing import Any
 
 from config import DATA_DIR, PROCESSED_DATA_DIR
 from live.sofascore_live import PHASE_ORDER, SofaScoreEventState
-from live.tippmix_live import TippmixMatchOdds
+from live.tippmix_live import TippmixMatchOdds, TippmixSetOdds
 
 LIVE_DATA_DIR: Path = DATA_DIR / "live"
 LIVE_ODDS_LOG_PATH: Path = LIVE_DATA_DIR / "live_odds_log.csv"
+SET_ODDS_LOG_PATH: Path = LIVE_DATA_DIR / "set_odds_log.csv"
 PRIORS_CACHE_PATH: Path = PROCESSED_DATA_DIR / "live_player_priors.json"
 MODELS_CACHE_PATH: Path = PROCESSED_DATA_DIR / "live_inplay_models.json"
 
@@ -457,6 +458,26 @@ def append_live_log(
                 migrated.append([row_map.get(col, "") for col in fieldnames])
             with log_path.open("w", newline="", encoding="utf-8") as wf:
                 csv.writer(wf).writerows(migrated)
+
+    with log_path.open("a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        if not file_exists:
+            writer.writeheader()
+        writer.writerows(rows)
+    return len(rows)
+
+
+def append_set_odds_log(
+    set_odds: list[TippmixSetOdds],
+    log_path: Path = SET_ODDS_LOG_PATH,
+) -> int:
+    """Append scraped TippmixPro set-winner odds to ``data/live/set_odds_log.csv``."""
+    if not set_odds:
+        return 0
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    file_exists = log_path.exists() and log_path.stat().st_size > 0
+    rows = [asdict(item) for item in set_odds]
+    fieldnames = list(rows[0].keys())
 
     with log_path.open("a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)

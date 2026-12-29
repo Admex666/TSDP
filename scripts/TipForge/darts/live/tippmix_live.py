@@ -8,6 +8,7 @@ without crashing if the browser or site is unavailable.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import datetime as dt
 import re
 from typing import Any
 
@@ -30,10 +31,25 @@ class TippmixMatchOdds:
 
 
 @dataclass
+class TippmixSetOdds:
+    """Set-winner market odds extracted from a TippmixPro match detail page."""
+
+    timestamp_utc: str
+    home_player: str
+    away_player: str
+    market_name: str
+    home_odds: float
+    away_odds: float
+    is_live: bool = True
+    source_url: str = DEFAULT_TIPPMIX_DARTS_URL
+
+
+@dataclass
 class TippmixScrapeResult:
     """Result container for TippmixPro scraping."""
 
     matches: list[TippmixMatchOdds] = field(default_factory=list)
+    set_odds: list[TippmixSetOdds] = field(default_factory=list)
     ok: bool = True
     status: str = "ok"
 
@@ -67,8 +83,11 @@ def _dismiss_modals(page: Any) -> None:
             continue
 
 
-def _extract_cards_from_frame(frame: Any, source_url: str) -> list[TippmixMatchOdds]:
-    """Extract match cards from the TippmixPro ``sports2`` iframe DOM."""
+def _extract_cards_with_links_from_frame(
+    frame: Any,
+    source_url: str,
+) -> tuple[list[TippmixMatchOdds], list[tuple[TippmixMatchOdds, str]]]:
+    """Extract match cards and live detail links from the TippmixPro ``sports2`` iframe DOM."""
     js_extract = r"""
     () => {
         const results = [];
@@ -174,6 +193,8 @@ def _extract_cards_from_frame(frame: Any, source_url: str) -> list[TippmixMatchO
                 const lower = text.toLowerCase();
                 const isLive = card.classList.contains("EventItem--isLive") || lower.includes("élő") || lower.includes("live") || lower.includes("játszma") || lower.includes("leg");
                 const timeMatch = text.match(/\b(\d{1,2}:\d{2}|Ma\s+\d{1,2}:\d{2}|Holnap\s+\d{1,2}:\d{2}|Élő)\b/i);
+                const linkEl = card.querySelector("a[href]");
+                const detailHref = linkEl ? (linkEl.getAttribute("href") || "") : "";
                 results.push({
                     home_player: home,
                     away_player: away,
@@ -181,6 +202,7 @@ def _extract_cards_from_frame(frame: Any, source_url: str) -> list[TippmixMatchO
                     away_odds: odds[1],
                     is_live: isLive,
                     match_time_or_status: timeMatch ? timeMatch[0] : (isLive ? "LIVE" : ""),
+                    detail_href: detailHref,
                 });
             }
         }
@@ -189,28 +211,124 @@ def _extract_cards_from_frame(frame: Any, source_url: str) -> list[TippmixMatchO
     """
     raw_cards = frame.evaluate(js_extract)
     matches: list[TippmixMatchOdds] = []
+    live_links: list[tuple[TippmixMatchOdds, str]] = []
     for item in raw_cards or []:
         h_odds = float(item.get("home_odds", 0.0))
         a_odds = float(item.get("away_odds", 0.0))
         if h_odds > 1.0 and a_odds > 1.0:
-            matches.append(
-                TippmixMatchOdds(
-                    home_player=str(item["home_player"]).strip(),
-                    away_player=str(item["away_player"]).strip(),
-                    home_odds=h_odds,
-                    away_odds=a_odds,
-                    is_live=bool(item.get("is_live", False)),
-                    match_time_or_status=str(item.get("match_time_or_status", "")).strip(),
-                    source_url=source_url,
-                )
+            match_obj = TippmixMatchOdds(
+                home_player=str(item["home_player"]).strip(),
+                away_player=str(item["away_player"]).strip(),
+                home_odds=h_odds,
+                away_odds=a_odds,
+                is_live=bool(item.get("is_live", False)),
+                match_time_or_status=str(item.get("match_time_or_status", "")).strip(),
+                source_url=source_url,
             )
+            matches.append(match_obj)
+            href = str(item.get("detail_href", "")).strip()
+            if match_obj.is_live and href:
+                live_links.append((match_obj, href))
+    return matches, live_links
+
+
+def _extract_cards_from_frame(frame: Any, source_url: str) -> list[TippmixMatchOdds]:
+    """Extract match cards from the TippmixPro ``sports2`` iframe DOM."""
+    matches, _ = _extract_cards_with_links_from_frame(frame, source_url=source_url)
     return matches
+
+
+def _to_sports2_detail_url(href: str) -> str:
+    """Convert a TippmixPro event href into the direct ``sports2`` iframe detail URL."""
+    url = href.strip()
+    if "www.tippmixpro.hu/hu/fogadas/i/" in url:
+        url = url.replace("www.tippmixpro.hu/hu/fogadas/i/", "sports2.tippmixpro.hu/hu/")
+    if url.startswith("/"):
+        url = f"https://sports2.tippmixpro.hu{url}"
+    if not url.rstrip("/").endswith("/all"):
+        url = url.rstrip("/") + "/all"
+    return url
+
+
+_SET_WINNER_MARKET_RE = re.compile(
+    r"^(ki nyeri\?\s*-\s*\d+\.\s*játszma|\d+\.\s*játszma\s+győztese|következő\s+játszma)\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_set_odds_from_detail_frame(
+    frame: Any,
+    home_player: str,
+    away_player: str,
+    is_live: bool,
+    source_url: str,
+    timestamp_utc: str,
+) -> list[TippmixSetOdds]:
+    """Extract set-winner markets (e.g. ``Ki nyeri? - 6. játszma``) from a match detail frame."""
+    js_markets = r"""
+    () => {
+        const out = [];
+        const markets = Array.from(document.querySelectorAll(".Market"));
+        for (const m of markets) {
+            const titleEl = m.querySelector(".Market__CollapseText, .Market__Legend");
+            const title = titleEl ? (titleEl.innerText || "").trim() : "";
+            if (!title) continue;
+            const items = Array.from(m.querySelectorAll(".Market__OddsGroupItem"));
+            if (items.length !== 2) continue;
+            const parsed = items.map(el => (el.innerText || "").trim());
+            out.push({ title, items: parsed });
+        }
+        return out;
+    }
+    """
+    raw_markets = frame.evaluate(js_markets) or []
+    results: list[TippmixSetOdds] = []
+    home_low = home_player.lower()
+    away_low = away_player.lower()
+
+    for m in raw_markets:
+        title = str(m.get("title", "")).strip()
+        title_low = title.lower()
+        if "leg" in title_low or "+" in title_low:
+            continue
+        if not _SET_WINNER_MARKET_RE.match(title):
+            continue
+
+        items = m.get("items") or []
+        if len(items) != 2:
+            continue
+
+        odds_vals: list[float | None] = [_parse_odds_float(str(it)) for it in items]
+        if odds_vals[0] is None or odds_vals[1] is None:
+            continue
+
+        item0_low = str(items[0]).lower()
+        item1_low = str(items[1]).lower()
+        if away_low in item0_low and home_low in item1_low:
+            h_odds, a_odds = odds_vals[1], odds_vals[0]
+        else:
+            h_odds, a_odds = odds_vals[0], odds_vals[1]
+
+        results.append(
+            TippmixSetOdds(
+                timestamp_utc=timestamp_utc,
+                home_player=home_player,
+                away_player=away_player,
+                market_name=title,
+                home_odds=h_odds,
+                away_odds=a_odds,
+                is_live=is_live,
+                source_url=source_url,
+            )
+        )
+    return results
 
 
 def fetch_tippmix_matches(
     url: str = DEFAULT_TIPPMIX_DARTS_URL,
     headless: bool = True,
     timeout_ms: int = 20000,
+    max_live_detail: int = 5,
 ) -> TippmixScrapeResult:
     """Scrape TippmixPro darts odds using sync Playwright.
 
@@ -219,7 +337,7 @@ def fetch_tippmix_matches(
     try:
         from playwright.sync_api import sync_playwright
     except Exception as exc:
-        return TippmixScrapeResult(matches=[], ok=False, status=f"Playwright import unavailable: {exc}")
+        return TippmixScrapeResult(matches=[], set_odds=[], ok=False, status=f"Playwright import unavailable: {exc}")
 
     def _run_scrape() -> TippmixScrapeResult:
         with sync_playwright() as p:
@@ -245,20 +363,41 @@ def fetch_tippmix_matches(
             frame_handle = iframe_loc.element_handle()
             if frame_handle is None:
                 browser.close()
-                return TippmixScrapeResult(matches=[], ok=False, status="sports2 iframe handle not found")
+                return TippmixScrapeResult(matches=[], set_odds=[], ok=False, status="sports2 iframe handle not found")
 
             frame = frame_handle.content_frame()
             if frame is None:
                 browser.close()
-                return TippmixScrapeResult(matches=[], ok=False, status="sports2 content frame unavailable")
+                return TippmixScrapeResult(matches=[], set_odds=[], ok=False, status="sports2 content frame unavailable")
 
             # Wait briefly for odds buttons to hydrate inside sports2 iframe
             frame.wait_for_timeout(3000)
-            matches = _extract_cards_from_frame(frame, source_url=url)
+            matches, live_links = _extract_cards_with_links_from_frame(frame, source_url=url)
+
+            set_odds: list[TippmixSetOdds] = []
+            ts_utc = dt.datetime.now(dt.timezone.utc).isoformat()
+            for match_obj, href in live_links[:max(0, max_live_detail)]:
+                detail_url = _to_sports2_detail_url(href)
+                try:
+                    frame.goto(detail_url, wait_until="domcontentloaded", timeout=timeout_ms)
+                    frame.wait_for_selector(".Market", timeout=min(timeout_ms, 5000))
+                    frame.wait_for_timeout(500)
+                    extracted = _extract_set_odds_from_detail_frame(
+                        frame,
+                        home_player=match_obj.home_player,
+                        away_player=match_obj.away_player,
+                        is_live=match_obj.is_live,
+                        source_url=href,
+                        timestamp_utc=ts_utc,
+                    )
+                    set_odds.extend(extracted)
+                except Exception:
+                    continue
+
             browser.close()
 
-            status = f"ok ({len(matches)} matches)" if matches else "ok (0 matches found on page)"
-            return TippmixScrapeResult(matches=matches, ok=True, status=status)
+            status = f"ok ({len(matches)} matches, {len(set_odds)} set markets)" if matches else "ok (0 matches found on page)"
+            return TippmixScrapeResult(matches=matches, set_odds=set_odds, ok=True, status=status)
 
     try:
         import asyncio
@@ -280,8 +419,10 @@ def fetch_tippmix_matches(
             if proc.returncode == 0 and proc.stdout.strip():
                 payload = json.loads(proc.stdout.strip().splitlines()[-1])
                 matches = [TippmixMatchOdds(**m) for m in payload.get("matches", [])]
+                set_odds = [TippmixSetOdds(**s) for s in payload.get("set_odds", [])]
                 return TippmixScrapeResult(
                     matches=matches,
+                    set_odds=set_odds,
                     ok=bool(payload.get("ok", True)),
                     status=str(payload.get("status", "ok")),
                 )
@@ -303,4 +444,13 @@ if __name__ == "__main__":
     _headless = (sys.argv[2] == "1") if len(sys.argv) > 2 else True
     _timeout = int(sys.argv[3]) if len(sys.argv) > 3 else 20000
     _res = fetch_tippmix_matches(url=_url, headless=_headless, timeout_ms=_timeout)
-    print(json.dumps({"ok": _res.ok, "status": _res.status, "matches": [asdict(m) for m in _res.matches]}))
+    print(
+        json.dumps(
+            {
+                "ok": _res.ok,
+                "status": _res.status,
+                "matches": [asdict(m) for m in _res.matches],
+                "set_odds": [asdict(s) for s in _res.set_odds],
+            }
+        )
+    )

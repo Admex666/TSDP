@@ -17,10 +17,12 @@ from live.evaluator import (
     PHASE_PRIOR_WEIGHTS,
     PPR_PRIOR_VISITS,
     PRIORS_CACHE_PATH,
+    SET_ODDS_LOG_PATH,
     EvaluatedMatch,
     LiveEvaluator,
     _names_match,
     append_live_log,
+    append_set_odds_log,
 )
 from live.notifier import (
     AlertTracker,
@@ -147,6 +149,10 @@ def _run_refresh(
     )
 
     logged_now = append_live_log(evaluated, log_path=LIVE_ODDS_LOG_PATH)
+    try:
+        append_set_odds_log(tm_res.set_odds, log_path=SET_ODDS_LOG_PATH)
+    except Exception:
+        pass
     try:
         paper_new = record_paper_bets(evaluated, min_edge=min_edge_frac)
     except Exception:
